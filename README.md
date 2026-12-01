@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CareerX AI – Intelligent Career Development Platform
 
 > **A professional, modern, full-stack AI-powered career intelligence SaaS engineered to help college students and fresh graduates become job-ready.**
@@ -176,3 +177,6 @@ python -u tests/test_auth.py
    - Import the repository on Vercel with **Root Directory** set to `frontend`.
    - Set Environment Variable `VITE_API_URL=https://<your-render-service>.onrender.com/api`.
    - `frontend/vercel.json` handles Vite build output and SPA route rewrites.
+=======
+# CareerX-AI
+>>>>>>> 59ea283708c55c6658599337c264afa1b7753472
