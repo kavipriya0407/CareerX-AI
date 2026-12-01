@@ -1,6 +1,6 @@
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Annotated
 import logging
 
 from app.database import get_db
@@ -11,6 +11,7 @@ from app.models.skill import Skill
 from app.utils.dependencies import get_current_user
 from app.services.resume_parser import resume_parser
 from app.services.ai_service import ai_service
+from app.services.notification_service import notification_service
 from app.schemas.resume import ResumeResponse, ResumeHistoryItem
 from app.schemas.ai import ResumeAIAnalysisResponse
 
@@ -58,7 +59,10 @@ def _sync_skills_to_user(db: Session, user_id: int, technical_skills: List[str],
 )
 def upload_resume(
     file: UploadFile = File(...),
-    trigger_ai: bool = Query(False, description="Whether to automatically run LLM AI analysis upon upload"),
+    trigger_ai: Annotated[
+        bool,
+        Query(description="Whether to automatically run LLM AI analysis upon upload"),
+    ] = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -97,7 +101,7 @@ def upload_resume(
     readiness_score = 70.0
 
     # If trigger_ai is explicitly requested and key exists, run LLM
-    if trigger_ai and settings.AI_API_KEY.strip():
+    if trigger_ai and ai_service.is_configured():
         try:
             ai_result = ai_service.analyze_resume_text(raw_text, filename=file.filename)
             structured_data = ai_result.model_dump()
@@ -129,6 +133,15 @@ def upload_resume(
     tech_skills = structured_data.get("technical_skills", [])
     soft_skills = structured_data.get("soft_skills", [])
     _sync_skills_to_user(db, current_user.id, tech_skills, soft_skills)
+
+    notification_service.create_notification(
+        db=db,
+        user_id=current_user.id,
+        title="Resume Parsed Successfully",
+        message=f"Extracted {len(tech_skills)} technical skill(s) from '{new_resume.filename}'.",
+        category="resume",
+        link="/resume-analyzer",
+    )
 
     logger.info(f"Resume {new_resume.id} successfully parsed and stored for user {current_user.id}")
     return new_resume
@@ -188,6 +201,15 @@ def analyze_resume_with_ai(
         ai_result.soft_skills
     )
 
+    notification_service.create_notification(
+        db=db,
+        user_id=current_user.id,
+        title="AI Resume Diagnostic Complete",
+        message=f"'{resume.filename}' scored {round(resume.readiness_score or 0)}/100 ({ai_result.explainable_score.rating_category}).",
+        category="resume",
+        link="/resume-analyzer",
+    )
+
     logger.info(f"AI analysis successfully completed and saved for resume {resume_id} (Score: {resume.readiness_score})")
     return resume
 
@@ -245,4 +267,14 @@ def get_resume_by_id(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Resume with ID {resume_id} was not found."
         )
+    if resume.structured_analysis and isinstance(resume.structured_analysis, dict):
+        edus = resume.structured_analysis.get("education")
+        if isinstance(edus, list) and len(edus) > 1:
+            deduped = resume_parser.deduplicate_education(edus)
+            if len(deduped) != len(edus):
+                updated_analysis = dict(resume.structured_analysis)
+                updated_analysis["education"] = deduped
+                resume.structured_analysis = updated_analysis
+                db.commit()
+                db.refresh(resume)
     return resume

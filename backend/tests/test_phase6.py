@@ -117,13 +117,14 @@ def test_phase6_routes_and_auth():
 def test_ai_service_interview_generation_and_evaluation():
     """Verify AIService interview question generation and answer evaluation with mocked Gemini API."""
     # Missing API key -> 400
-    with patch.object(settings, "AI_API_KEY", ""):
-        svc = AIService()
-        try:
-            svc.generate_interview_questions("Python Developer", ["Python", "FastAPI"], [], count=3)
-            assert False, "Missing API key should raise 400"
-        except HTTPException as exc:
-            assert exc.status_code == 400
+    with patch.object(settings, "AI_API_KEY", ""), patch.dict(os.environ, {"AI_API_KEY": ""}, clear=False):
+        with patch.object(AIService, "_read_runtime_env", return_value={}):
+            svc = AIService()
+            try:
+                svc.generate_interview_questions("Python Developer", ["Python", "FastAPI"], [], count=3)
+                assert False, "Missing API key should raise 400"
+            except HTTPException as exc:
+                assert exc.status_code == 400
 
     sample_gen_json = {
         "questions": [
@@ -220,7 +221,7 @@ def test_interview_routes_db_persistence_and_isolation():
         db.commit()
 
         # Test fallback initialization when AI_API_KEY is empty
-        with patch.object(settings, "AI_API_KEY", ""):
+        with patch.object(settings, "AI_API_KEY", ""), patch.dict(os.environ, {"AI_API_KEY": ""}, clear=False):
             session = get_interview_questions(current_user=user1, db=db)
             assert session.generation_mode == "resume_fallback"
             assert session.total_questions == 5
@@ -323,6 +324,34 @@ def test_interview_routes_db_persistence_and_isolation():
                 assert gen_session.generation_mode == "llm"
                 assert gen_session.total_questions == 3
                 assert gen_session.role_track == "AI Engineer"
+
+        # Switching domains preserves separate answers/feedback per domain and question
+        with patch.object(settings, "AI_API_KEY", ""), patch.dict(os.environ, {"AI_API_KEY": ""}, clear=False):
+            py_sess = get_interview_questions(role_track="Python Developer", current_user=user1, db=db)
+            ml_sess = get_interview_questions(role_track="Machine Learning Engineer", current_user=user1, db=db)
+            assert py_sess.role_track == "Python Developer"
+            assert ml_sess.role_track == "Machine Learning Engineer"
+            assert py_sess.questions[0].id != ml_sess.questions[0].id
+            assert ml_sess.questions[0].latest_answer is None
+            assert ml_sess.questions[0].feedback is None
+
+            # Answer ML question 1, verify Python Q1 & ML Q2 remain independent
+            evaluate_answer(
+                InterviewEvaluateRequest(
+                    question_id=ml_sess.questions[0].id,
+                    answer="Monitor feature drift and log inference latency using consistent preprocessing pipelines.",
+                ),
+                current_user=user1,
+                db=db,
+            )
+            ml_revisited = get_interview_questions(role_track="Machine Learning Engineer", current_user=user1, db=db)
+            assert ml_revisited.questions[0].latest_answer is not None
+            assert ml_revisited.questions[0].feedback is not None
+            assert ml_revisited.questions[1].latest_answer is None
+            assert ml_revisited.questions[1].feedback is None
+
+            py_revisited = get_interview_questions(role_track="Python Developer", current_user=user1, db=db)
+            assert py_revisited.questions[0].latest_answer is None
 
         print("PASS: test_interview_routes_db_persistence_and_isolation")
     finally:
@@ -433,7 +462,7 @@ def test_readiness_progress_and_dashboard_integration():
         assert len(prog_overview.weekly_chart) == 6
 
         # Interview evaluation feeds readiness score
-        with patch.object(settings, "AI_API_KEY", ""):
+        with patch.object(settings, "AI_API_KEY", ""), patch.dict(os.environ, {"AI_API_KEY": ""}, clear=False):
             sess = get_interview_questions(current_user=user1, db=db)
             evaluate_answer(
                 InterviewEvaluateRequest(

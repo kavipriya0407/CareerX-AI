@@ -101,13 +101,7 @@ class InterviewService:
 
     @staticmethod
     def _has_live_ai_key() -> bool:
-        key = (settings.AI_API_KEY or "").strip()
-        return bool(key) and key not in {
-            "YOUR_GEMINI_API_KEY",
-            "YOUR_API_KEY",
-            "YOUR_OPENAI_API_KEY",
-            "your-llm-api-key-here",
-        }
+        return ai_service.is_configured()
 
     def _get_candidate_context(
         self, db: Session, user_id: int
@@ -212,12 +206,12 @@ class InterviewService:
         generated.append(
             {
                 "type": "HR / Behavioral",
-                "role": "Engineering Teamwork",
+                "role": role_track,
                 "question": (
                     "Tell me about a time you received critical feedback on your code or project architecture, "
                     "or had to learn an unfamiliar technology under a tight deadline. How did you handle it?"
                 ),
-                "context": f"Behavioral readiness assessment for {role_track}",
+                "context": f"Engineering Teamwork • Behavioral assessment for {role_track}",
             }
         )
 
@@ -226,12 +220,12 @@ class InterviewService:
             generated.append(
                 {
                     "type": "HR / Behavioral",
-                    "role": "Ownership & Prioritization",
+                    "role": role_track,
                     "question": (
                         "Describe a project where requirements changed mid-way. How did you reprioritize tasks "
                         "and communicate scope impacts to your team?"
                     ),
-                    "context": "Cross-functional communication assessment",
+                    "context": f"Ownership & Prioritization • Communication assessment for {role_track}",
                 }
             )
 
@@ -382,24 +376,48 @@ class InterviewService:
         )
 
     def get_or_initialize_questions(
-        self, db: Session, user_id: int
+        self,
+        db: Session,
+        user_id: int,
+        role_track: Optional[str] = None,
     ) -> InterviewSessionResponse:
         """
         Retrieve persisted mock interview questions and latest evaluations for the
-        student; if none exist yet, generate an initial personalized set.
+        requested domain (or student's latest/top role), initializing on first visit.
         """
+        requested_role = role_track.strip() if role_track and role_track.strip() else None
+
+        if not requested_role:
+            latest_q = (
+                db.query(InterviewQuestion)
+                .filter(InterviewQuestion.user_id == user_id)
+                .order_by(InterviewQuestion.id.desc())
+                .first()
+            )
+            if latest_q:
+                requested_role = latest_q.role_track
+            else:
+                requested_role, _, _, _ = self._get_candidate_context(db, user_id)
+
         existing = (
             db.query(InterviewQuestion)
-            .filter(InterviewQuestion.user_id == user_id)
+            .filter(
+                InterviewQuestion.user_id == user_id,
+                InterviewQuestion.role_track == requested_role,
+            )
             .order_by(InterviewQuestion.id.asc())
             .all()
         )
         if existing:
-            role_track = existing[0].role_track
             mode = "llm" if self._has_live_ai_key() else "resume_fallback"
-            return self._build_session_response(db, user_id, existing, role_track, mode)
+            return self._build_session_response(db, user_id, existing, requested_role, mode)
 
-        return self.generate_and_persist_questions(db=db, user_id=user_id, role_track=None, count=5)
+        return self.generate_and_persist_questions(
+            db=db,
+            user_id=user_id,
+            role_track=requested_role,
+            count=5,
+        )
 
     def generate_and_persist_questions(
         self,
@@ -445,18 +463,18 @@ class InterviewService:
                 count=count,
             )
 
-        # Replace previous unanswered/prior session set cleanly so list stays focused
-        # (Deleting InterviewQuestion cascades InterviewResult; only replace when generating fresh set)
-        db.query(InterviewQuestion).filter(InterviewQuestion.user_id == user_id).delete(
-            synchronize_session=False
-        )
+        # Replace only questions for this specific domain track so other domains stay saved
+        db.query(InterviewQuestion).filter(
+            InterviewQuestion.user_id == user_id,
+            InterviewQuestion.role_track == target_role,
+        ).delete(synchronize_session=False)
         db.commit()
 
         persisted: List[InterviewQuestion] = []
         for q_item in raw_questions:
             rec = InterviewQuestion(
                 user_id=user_id,
-                role_track=q_item.get("role") or target_role,
+                role_track=target_role,
                 question_type=q_item.get("type") or "Technical",
                 question_text=q_item["question"],
                 context=q_item.get("context") or f"Tailored for {target_role}",

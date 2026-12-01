@@ -21,6 +21,7 @@ const Button = ({
     outline: 'border border-slate-300 hover:border-slate-400 bg-white text-slate-700 hover:bg-slate-50 focus:ring-violet-500',
     ghost: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:ring-slate-300',
     subtle: 'bg-violet-50 text-violet-700 hover:bg-violet-100 focus:ring-violet-400',
+    glass: 'bg-white/15 hover:bg-white/25 text-white border border-white/25 backdrop-blur-sm focus:ring-violet-400 active:scale-[0.98]',
     danger: 'bg-rose-600 hover:bg-rose-700 text-white focus:ring-rose-500',
   };
 

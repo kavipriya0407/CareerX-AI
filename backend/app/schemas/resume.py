@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+
+from app.utils.datetime_utils import ISTDatetime
 
 from app.schemas.ai import (
     EducationItem as AIEducationItem,
@@ -54,7 +55,7 @@ class ResumeResponse(BaseModel):
     extracted_text: Optional[str] = None
     structured_analysis: Optional[Dict[str, Any]] = None
     readiness_score: Optional[float] = None
-    created_at: datetime
+    created_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,6 +65,6 @@ class ResumeHistoryItem(BaseModel):
     file_size: int
     readiness_score: Optional[float] = None
     skills_count: int = 0
-    created_at: datetime
+    created_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)

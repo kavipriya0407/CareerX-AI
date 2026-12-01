@@ -24,7 +24,8 @@ import {
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
-import api from '../services/api';
+import api, { notifyNotificationsUpdated } from '../services/api';
+import { formatDateIST, formatDateTimeIST } from '../utils/dateTime';
 
 const ResumeAnalyzerPage = () => {
   const [selectedFile, setSelectedFile] = useState(null);
@@ -37,19 +38,30 @@ const ResumeAnalyzerPage = () => {
   const [activeResumeMeta, setActiveResumeMeta] = useState(null);
   const [historyList, setHistoryList] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [aiStatus, setAiStatus] = useState({ configured: true, provider: 'gemini' });
 
-  // Fetch resume upload history on component mount
+  // Fetch resume upload history and AI provider status on component mount
   useEffect(() => {
     fetchResumeHistory();
+    api.get('/health')
+      .then((res) => {
+        if (res.data) {
+          setAiStatus({
+            configured: Boolean(res.data.ai_configured),
+            provider: res.data.ai_provider || 'gemini',
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const fetchResumeHistory = async () => {
+  const fetchResumeHistory = async (preserveActive = false) => {
     setLoadingHistory(true);
     try {
       const response = await api.get('/resume/history');
       setHistoryList(response.data || []);
-      // If we don't have an active analysis and history exists, load the latest resume
-      if (response.data && response.data.length > 0 && !activeResumeId) {
+      // If we don't have an active analysis on initial load and history exists, load the latest resume
+      if (response.data && response.data.length > 0 && !preserveActive && !activeResumeId) {
         loadSpecificResume(response.data[0].id);
       }
     } catch (err) {
@@ -117,9 +129,11 @@ const ResumeAnalyzerPage = () => {
 
     try {
       const response = await api.post('/resume/upload', formData, {
+        params: { trigger_ai: true },
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        timeout: 60000,
       });
 
       if (response.data) {
@@ -133,15 +147,20 @@ const ResumeAnalyzerPage = () => {
           readiness_score: response.data.readiness_score
         });
         setSelectedFile(null);
-        // Refresh history list
-        fetchResumeHistory();
+        // Refresh history list and notification bell
+        fetchResumeHistory(true);
+        notifyNotificationsUpdated();
       }
     } catch (err) {
-      let message = 'Failed to analyze resume. Please try again.';
-      if (err.response?.data?.detail) {
+      let message = 'Failed to upload and parse resume. Please try again.';
+      if (err.code === 'ECONNABORTED') {
+        message = 'Upload and analysis timed out. Please try again.';
+      } else if (err.response?.data?.detail) {
         message = typeof err.response.data.detail === 'string'
           ? err.response.data.detail
           : err.response.data.detail[0]?.msg || message;
+      } else if (!err.response) {
+        message = 'Cannot reach backend server. Ensure FastAPI is running on port 8000.';
       }
       setUploadError(message);
     } finally {
@@ -160,8 +179,11 @@ const ResumeAnalyzerPage = () => {
     setAiAnalysisError('');
 
     try {
-      const response = await api.post(`/resume/${targetId}/analyze`);
+      const response = await api.post(`/resume/${targetId}/analyze`, null, {
+        timeout: 60000,
+      });
       if (response.data) {
+        setActiveResumeId(response.data.id);
         setAnalysisResult(response.data.structured_analysis);
         setActiveResumeMeta({
           id: response.data.id,
@@ -170,14 +192,20 @@ const ResumeAnalyzerPage = () => {
           created_at: response.data.created_at,
           readiness_score: response.data.readiness_score
         });
-        fetchResumeHistory();
+        setAiStatus((prev) => ({ ...prev, configured: true }));
+        fetchResumeHistory(true);
+        notifyNotificationsUpdated();
       }
     } catch (err) {
       let message = 'AI Analysis failed. Please check backend AI configuration.';
-      if (err.response?.data?.detail) {
+      if (err.code === 'ECONNABORTED') {
+        message = 'AI evaluation timed out waiting for the LLM provider. Please retry.';
+      } else if (err.response?.data?.detail) {
         message = typeof err.response.data.detail === 'string'
           ? err.response.data.detail
           : err.response.data.detail[0]?.msg || message;
+      } else if (!err.response) {
+        message = 'Cannot reach backend server. Ensure FastAPI is running on port 8000.';
       }
       setAiAnalysisError(message);
     } finally {
@@ -195,6 +223,35 @@ const ResumeAnalyzerPage = () => {
   const suggestions = feedback?.actionable_suggestions || [];
   const softSkills = analysisResult?.soft_skills || [];
   const techSkills = analysisResult?.technical_skills || [];
+
+  // Deduplicate education entries cleanly as defense-in-depth on display
+  const deduplicatedEducation = React.useMemo(() => {
+    const raw = analysisResult?.education;
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    const seen = [];
+    const out = [];
+    const norm = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/\bb\.?\s*tech\b/g, 'btech')
+        .replace(/\bb\.?\s*e\b/g, 'be')
+        .replace(/\b(and|in|of|the|student|with)\b/g, ' ')
+        .replace(/[^a-z0-9]+/g, '');
+    for (const item of raw) {
+      const sig = norm(item?.degree);
+      if (!sig) continue;
+      const isDup = seen.some(
+        (prev) =>
+          prev === sig ||
+          (prev.length >= 12 && sig.length >= 12 && (prev.includes(sig) || sig.includes(prev)))
+      );
+      if (!isDup) {
+        seen.push(sig);
+        out.push(item);
+      }
+    }
+    return out;
+  }, [analysisResult?.education]);
 
   return (
     <div className="space-y-8">
@@ -222,6 +279,17 @@ const ResumeAnalyzerPage = () => {
           </Button>
         )}
       </div>
+
+      {!aiStatus.configured && !aiAnalysisError && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <strong>AI Provider ({aiStatus.provider.toUpperCase()}) Key Not Configured:</strong>{' '}
+            PDF upload, PyMuPDF text extraction, skill detection, and resume history work locally. To enable live LLM deep diagnostics, add your API key to{' '}
+            <code className="px-1.5 py-0.5 rounded bg-amber-100 font-mono">backend/.env</code> (<code className="px-1 py-0.5 rounded bg-amber-100 font-mono">AI_API_KEY</code>).
+          </div>
+        </div>
+      )}
 
       {aiAnalysisError && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-start gap-3">
@@ -337,8 +405,11 @@ const ResumeAnalyzerPage = () => {
                     >
                       <div className="overflow-hidden pr-2">
                         <p className="font-semibold text-slate-900 truncate">{item.filename}</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          {new Date(item.created_at).toLocaleDateString()} • {item.skills_count} skills • {item.readiness_score ? `${Math.round(item.readiness_score)}%` : 'Pending'}
+                        <p
+                          className="text-[11px] text-slate-400 mt-0.5"
+                          title={formatDateTimeIST(item.created_at)}
+                        >
+                          {formatDateIST(item.created_at)} • {item.skills_count} skills • {item.readiness_score ? `${Math.round(item.readiness_score)}%` : 'Pending'}
                         </p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -414,11 +485,11 @@ const ResumeAnalyzerPage = () => {
                 </div>
 
                 <Button
-                  variant="outline"
+                  variant="glass"
                   size="sm"
                   loading={isAiAnalyzing}
                   onClick={() => handleTriggerAiDiagnostic(activeResumeId)}
-                  className="text-white border-white/20 hover:bg-white/10 self-start lg:self-center"
+                  className="self-start lg:self-center"
                   icon={Sparkles}
                 >
                   Re-evaluate with AI
@@ -554,7 +625,7 @@ const ResumeAnalyzerPage = () => {
                   <Zap className="w-5 h-5" />
                   <h4 className="font-bold text-slate-900 text-sm">Demonstrated Soft Skills</h4>
                 </div>
-                <Badge variant="emerald" size="sm">
+                <Badge variant="success" size="sm">
                   {softSkills.length} Identified
                 </Badge>
               </div>
@@ -583,12 +654,13 @@ const ResumeAnalyzerPage = () => {
                 <BookOpen className="w-5 h-5" />
                 <h4 className="font-bold text-slate-900 text-sm">Education Credentials</h4>
               </div>
-              {analysisResult.education && analysisResult.education.length > 0 ? (
-                analysisResult.education.map((edu, idx) => (
+              {deduplicatedEducation.length > 0 ? (
+                deduplicatedEducation.map((edu, idx) => (
                   <div key={idx} className="space-y-1 mb-3 last:mb-0">
                     <h5 className="font-semibold text-sm text-slate-900">{edu.degree}</h5>
                     <p className="text-xs text-slate-600">
-                      {edu.institution} • {edu.graduation_year || edu.year || 'Completed'}
+                      {edu.institution}
+                      {(edu.graduation_year || edu.year) ? ` • ${edu.graduation_year || edu.year}` : ''}
                     </p>
                     {edu.gpa && <p className="text-xs font-semibold text-violet-600">GPA: {edu.gpa}</p>}
                   </div>

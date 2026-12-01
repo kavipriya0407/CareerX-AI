@@ -1,39 +1,73 @@
 import React, { useState, useEffect } from 'react';
-import { User, Mail, School, GraduationCap, Globe, Link2, CheckCircle2, Save, AlertCircle, Loader2 } from 'lucide-react';
+import {
+  User,
+  Mail,
+  School,
+  GraduationCap,
+  Globe,
+  MapPin,
+  CheckCircle2,
+  Save,
+  AlertCircle,
+  Loader2,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
+import { notifyNotificationsUpdated } from '../services/api';
+
+const GRADUATION_YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030];
+
+const mapUserToForm = (u) => ({
+  full_name: u?.full_name || '',
+  email: u?.email || '',
+  major: u?.major || '',
+  university: u?.university || '',
+  graduation_year: u?.graduation_year ? String(u.graduation_year) : '',
+  github_url: u?.github_url || '',
+  bio: u?.bio || '',
+  permanent_address: u?.permanent_address || '',
+});
 
 const ProfilePage = () => {
-  const { user, updateProfile } = useAuth();
+  const { user, refreshUser, updateProfile } = useAuth();
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState(() => mapUserToForm(user));
 
-  const [formData, setFormData] = useState({
-    full_name: '',
-    email: '',
-    major: '',
-    university: '',
-    graduation_year: 2026,
-    github: 'https://github.com/alexmorgan-dev',
-    linkedin: 'https://linkedin.com/in/alexmorgan-cs',
-    bio: 'Undergraduate student actively preparing for software engineering and technical roles.'
-  });
+  // Always fetch fresh authenticated student data from /api/auth/me on mount
+  useEffect(() => {
+    let active = true;
+    const loadProfile = async () => {
+      setLoadingProfile(true);
+      try {
+        const freshUser = await refreshUser();
+        if (active && freshUser) {
+          setFormData(mapUserToForm(freshUser));
+        }
+      } catch (err) {
+        if (active && user) {
+          setFormData(mapUserToForm(user));
+        }
+      } finally {
+        if (active) setLoadingProfile(false);
+      }
+    };
+    loadProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
 
+  // Re-sync form if authenticated user switches accounts
   useEffect(() => {
     if (user) {
-      setFormData((prev) => ({
-        ...prev,
-        full_name: user.full_name || '',
-        email: user.email || '',
-        major: user.major || 'Computer Science',
-        university: user.university || 'State Technical Institute',
-        graduation_year: user.graduation_year || 2026,
-      }));
+      setFormData(mapUserToForm(user));
     }
-  }, [user]);
+  }, [user?.id]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -43,25 +77,48 @@ const ProfilePage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.full_name.trim() || formData.full_name.trim().length < 2) {
+      setError('Full name must be at least 2 characters.');
+      return;
+    }
+
     setSaving(true);
     setError('');
     setSuccess(false);
 
     try {
-      await updateProfile({
-        full_name: formData.full_name,
-        university: formData.university || undefined,
-        major: formData.major || undefined,
-        graduation_year: formData.graduation_year ? parseInt(formData.graduation_year) : undefined,
-      });
+      const payload = {
+        full_name: formData.full_name.trim(),
+        university: formData.university.trim(),
+        major: formData.major.trim(),
+        graduation_year: formData.graduation_year ? parseInt(formData.graduation_year, 10) : null,
+        github_url: formData.github_url.trim(),
+        bio: formData.bio.trim(),
+        permanent_address: formData.permanent_address.trim(),
+      };
+
+      const res = await updateProfile(payload);
+      if (res?.user) {
+        setFormData(mapUserToForm(res.user));
+      }
       setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+      notifyNotificationsUpdated();
+      setTimeout(() => setSuccess(false), 3500);
     } catch (err) {
-      setError(err.message || 'Failed to update profile.');
+      setError(err.message || 'Failed to save profile changes.');
     } finally {
       setSaving(false);
     }
   };
+
+  if (loadingProfile && !user) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[360px] space-y-3">
+        <Loader2 className="w-8 h-8 text-violet-600 animate-spin" />
+        <p className="text-xs text-slate-500">Loading your student profile...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -77,7 +134,7 @@ const ProfilePage = () => {
       {success && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-          <span>Profile changes successfully updated in the database!</span>
+          <span>Profile changes successfully saved to the database!</span>
         </div>
       )}
 
@@ -96,16 +153,20 @@ const ProfilePage = () => {
               {formData.full_name ? formData.full_name[0].toUpperCase() : 'S'}
             </div>
             <div>
-              <h3 className="text-xl font-bold text-slate-900">{formData.full_name || 'Student Candidate'}</h3>
+              <h3 className="text-xl font-bold text-slate-900">
+                {formData.full_name || 'Student Profile'}
+              </h3>
               <p className="text-xs text-slate-500 mt-0.5">{formData.email}</p>
-              <Badge variant="violet" size="sm" className="mt-2">Verified Student Profile</Badge>
+              <Badge variant="violet" size="sm" className="mt-2">
+                Authenticated Student ID #{user?.id}
+              </Badge>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                Full Name
+                Full Name *
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -113,6 +174,7 @@ const ProfilePage = () => {
                   type="text"
                   name="full_name"
                   required
+                  placeholder="Enter your full name"
                   value={formData.full_name}
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
@@ -145,6 +207,7 @@ const ProfilePage = () => {
                 <input
                   type="text"
                   name="university"
+                  placeholder="e.g. Anna University"
                   value={formData.university}
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
@@ -161,6 +224,7 @@ const ProfilePage = () => {
                 <input
                   type="text"
                   name="major"
+                  placeholder="e.g. B.E. Computer Science & Engineering"
                   value={formData.major}
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
@@ -180,11 +244,12 @@ const ProfilePage = () => {
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm bg-white"
                 >
-                  <option value="2024">2024</option>
-                  <option value="2025">2025</option>
-                  <option value="2026">2026</option>
-                  <option value="2027">2027</option>
-                  <option value="2028">2028</option>
+                  <option value="">Select graduation year</option>
+                  {GRADUATION_YEARS.map((yr) => (
+                    <option key={yr} value={String(yr)}>
+                      {yr}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -196,13 +261,31 @@ const ProfilePage = () => {
               <div className="relative">
                 <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="url"
-                  name="github"
-                  value={formData.github}
+                  type="text"
+                  name="github_url"
+                  placeholder="https://github.com/your-username"
+                  value={formData.github_url}
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
                 />
               </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+              Permanent Address
+            </label>
+            <div className="relative">
+              <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+              <textarea
+                rows={2}
+                name="permanent_address"
+                placeholder="Street, City, State, Postal Code"
+                value={formData.permanent_address}
+                onChange={handleChange}
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
+              />
             </div>
           </div>
 
@@ -213,6 +296,7 @@ const ProfilePage = () => {
             <textarea
               rows={3}
               name="bio"
+              placeholder="Write a brief summary of your skills, academic focus, and career goals..."
               value={formData.bio}
               onChange={handleChange}
               className="w-full p-3.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"

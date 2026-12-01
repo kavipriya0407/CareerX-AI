@@ -11,6 +11,7 @@ import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import api from '../services/api';
+import { formatDateIST, formatDateTimeIST } from '../utils/dateTime';
 
 const ReadinessScorePage = () => {
   const [data, setData] = useState(null);
@@ -219,8 +220,11 @@ const ReadinessScorePage = () => {
                 className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
               >
                 <span className="font-bold text-violet-700">{Math.round(pt.overall_score)}/100</span>
-                <span className="text-slate-400 ml-2">
-                  {new Date(pt.created_at).toLocaleDateString()}
+                <span
+                  className="text-slate-400 ml-2"
+                  title={formatDateTimeIST(pt.created_at)}
+                >
+                  {formatDateIST(pt.created_at)}
                 </span>
               </div>
             ))}

@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.exc import OperationalError
 import logging
@@ -32,12 +32,34 @@ def get_db():
     finally:
         db.close()
 
+def ensure_schema_columns(target_engine=None):
+    """Safely add newly introduced columns to existing tables without data loss."""
+    eng = target_engine or engine
+    try:
+        inspector = inspect(eng)
+        if "users" in inspector.get_table_names():
+            existing_cols = {col["name"] for col in inspector.get_columns("users")}
+            missing_user_cols = {
+                "github_url": "VARCHAR(300)",
+                "bio": "TEXT",
+                "permanent_address": "TEXT",
+            }
+            with eng.begin() as conn:
+                for col_name, col_type in missing_user_cols.items():
+                    if col_name not in existing_cols:
+                        conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}"))
+                        logger.info(f"Migrated users table: added column '{col_name}'.")
+    except Exception as e:
+        logger.warning(f"Schema column check skipped or failed: {e}")
+
+
 def init_db():
     """Initialize all PostgreSQL/SQLAlchemy database tables safely"""
     try:
         # Import all models to ensure they are registered on Base.metadata
         import app.models  # noqa: F401
         Base.metadata.create_all(bind=engine)
+        ensure_schema_columns(engine)
         logger.info("All CareerX database tables initialized successfully.")
         return True
     except OperationalError as e:

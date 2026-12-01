@@ -1,19 +1,31 @@
 import json
+import os
 import re
 import logging
+from pathlib import Path
 from typing import Dict, Any, Optional, List
 import httpx
+from dotenv import dotenv_values
 from fastapi import HTTPException, status
 from pydantic import ValidationError
 
 from app.config import settings
-from app.schemas.ai import ResumeAIAnalysisResponse
+from app.schemas.ai import ResumeAIAnalysisResponse, EducationItem
 from app.schemas.interview import (
     InterviewGenerationAIResponse,
     InterviewEvaluationAIResponse,
 )
 
 logger = logging.getLogger("careerx.ai")
+
+PLACEHOLDER_KEYS = {
+    "",
+    "YOUR_GEMINI_API_KEY",
+    "YOUR_API_KEY",
+    "YOUR_OPENAI_API_KEY",
+    "your-llm-api-key-here",
+}
+
 
 class AIService:
     """
@@ -30,10 +42,58 @@ class AIService:
         self.base_url = settings.AI_API_BASE_URL.strip()
         self.timeout = settings.AI_REQUEST_TIMEOUT_SECONDS
 
+    @staticmethod
+    def _read_runtime_env() -> Dict[str, str]:
+        """Read backend/.env dynamically so adding AI_API_KEY takes effect immediately."""
+        env_path = Path(__file__).resolve().parents[2] / ".env"
+        if env_path.exists():
+            try:
+                raw = dotenv_values(env_path)
+                return {k: (v or "").strip() for k, v in raw.items() if k}
+            except Exception:
+                return {}
+        return {}
+
+    def resolve_api_key(self) -> str:
+        """
+        Resolve active API key from settings, OS environment, or backend/.env
+        without logging or exposing the secret value.
+        """
+        # Respect explicit empty override in OS environment (e.g., isolated tests disabling LLM)
+        if "AI_API_KEY" in os.environ and os.environ.get("AI_API_KEY", "").strip() == "":
+            settings_key = (settings.AI_API_KEY or "").strip()
+            return settings_key if settings_key and settings_key not in PLACEHOLDER_KEYS else ""
+
+        candidates = [
+            (settings.AI_API_KEY or "").strip(),
+            os.environ.get("AI_API_KEY", "").strip(),
+            os.environ.get("GEMINI_API_KEY", "").strip(),
+            os.environ.get("GOOGLE_API_KEY", "").strip(),
+            os.environ.get("OPENAI_API_KEY", "").strip(),
+        ]
+        # Read backend/.env dynamically if settings.AI_API_KEY is unset
+        if not (settings.AI_API_KEY or "").strip():
+            env_vals = self._read_runtime_env()
+            candidates.extend([
+                env_vals.get("AI_API_KEY", ""),
+                env_vals.get("GEMINI_API_KEY", ""),
+                env_vals.get("GOOGLE_API_KEY", ""),
+                env_vals.get("OPENAI_API_KEY", ""),
+            ])
+
+        for candidate in candidates:
+            if candidate and candidate not in PLACEHOLDER_KEYS:
+                return candidate
+        return ""
+
+    def is_configured(self) -> bool:
+        """Return True if a non-placeholder AI API key is configured."""
+        return bool(self.resolve_api_key())
+
     def _get_api_key(self) -> str:
-        """Fetch active API key from settings and validate presence."""
-        key = settings.AI_API_KEY.strip()
-        if not key or key in ["YOUR_GEMINI_API_KEY", "YOUR_API_KEY", "YOUR_OPENAI_API_KEY", ""]:
+        """Fetch active API key and raise HTTP 400 with actionable instructions if missing."""
+        key = self.resolve_api_key()
+        if not key:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="AI API key is missing. Please configure AI_API_KEY in backend/.env to enable real AI features."
@@ -78,8 +138,8 @@ class AIService:
     def _call_gemini(self, prompt: str, system_instruction: Optional[str] = None) -> str:
         """Call Google Gemini generateContent REST API with JSON response enforcement."""
         api_key = self._get_api_key()
-        model = settings.AI_MODEL_NAME or "gemini-1.5-flash"
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        env_vals = self._read_runtime_env()
+        model = (env_vals.get("AI_MODEL_NAME") or settings.AI_MODEL_NAME or "gemini-3.8-flash").strip()
 
         payload: Dict[str, Any] = {
             "contents": [
@@ -99,8 +159,31 @@ class AIService:
             }
 
         try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.post(url, json=payload, headers={"Content-Type": "application/json"})
+            with httpx.Client(timeout=settings.AI_REQUEST_TIMEOUT_SECONDS or self.timeout) as client:
+                candidate_models = []
+                for m in [
+                    model,
+                    "gemini-3-flash-preview",
+                    "gemini-3.8-flash",
+                    "gemini-flash-latest",
+                    "gemini-3.5-flash",
+                ]:
+                    if m and m not in candidate_models:
+                        candidate_models.append(m)
+
+                response = None
+                for idx, candidate_model in enumerate(candidate_models):
+                    url = (
+                        f"https://generativelanguage.googleapis.com/v1beta/models/"
+                        f"{candidate_model}:generateContent?key={api_key}"
+                    )
+                    response = client.post(url, json=payload, headers={"Content-Type": "application/json"})
+                    if response.status_code in (404, 503) and idx < len(candidate_models) - 1:
+                        logger.warning(
+                            f"Gemini model '{candidate_model}' returned {response.status_code}; retrying with '{candidate_models[idx + 1]}'."
+                        )
+                        continue
+                    break
 
                 if response.status_code == 429:
                     logger.warning("Gemini API rate limit reached.")
@@ -108,17 +191,23 @@ class AIService:
                         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                         detail="AI service rate limit reached. Please wait a moment and try again."
                     )
-                elif response.status_code in [401, 403]:
-                    logger.error(f"Gemini authentication failed ({response.status_code}): {response.text}")
-                    raise HTTPException(
-                        status_code=status.HTTP_401_UNAUTHORIZED,
-                        detail="Authentication failed for AI provider. Please verify your AI_API_KEY in backend/.env."
-                    )
-                elif response.status_code != 200:
-                    logger.error(f"Gemini API returned status {response.status_code}: {response.text}")
+                elif response.status_code in [400, 401, 403]:
+                    logger.error(f"Gemini request/auth failed ({response.status_code}).")
+                    if response.status_code == 400 and "API_KEY_INVALID" not in response.text:
+                        raise HTTPException(
+                            status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="AI provider rejected the request payload. Please try again."
+                        )
+                    # Return 502 (not 401) so frontend JWT auth interceptor does not log out the student
                     raise HTTPException(
                         status_code=status.HTTP_502_BAD_GATEWAY,
-                        detail=f"AI provider returned error {response.status_code}: {response.text[:200]}"
+                        detail="AI provider authentication failed. Please verify your AI_API_KEY in backend/.env."
+                    )
+                elif response.status_code != 200:
+                    logger.error(f"Gemini API returned status {response.status_code}.")
+                    raise HTTPException(
+                        status_code=status.HTTP_502_BAD_GATEWAY,
+                        detail=f"AI provider returned error {response.status_code}."
                     )
 
                 data = response.json()
@@ -186,7 +275,7 @@ class AIService:
                     )
                 elif response.status_code in [401, 403]:
                     raise HTTPException(
-                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        status_code=status.HTTP_502_BAD_GATEWAY,
                         detail="Authentication failed for OpenAI provider. Please verify your AI_API_KEY in backend/.env."
                     )
                 elif response.status_code != 200:
@@ -335,6 +424,12 @@ Format your output EXACTLY as this JSON object:
 
         try:
             validated = ResumeAIAnalysisResponse.model_validate(raw_json)
+            if validated.education:
+                from app.services.resume_parser import resume_parser
+                deduped = resume_parser.deduplicate_education(
+                    [e.model_dump() for e in validated.education]
+                )
+                validated.education = [EducationItem.model_validate(d) for d in deduped]
             return validated
         except ValidationError as val_err:
             logger.error(f"Pydantic validation failed on AI output: {val_err}")

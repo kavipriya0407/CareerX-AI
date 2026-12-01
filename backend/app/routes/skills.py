@@ -8,6 +8,7 @@ from app.models.user import User
 from app.models.skill import Skill
 from app.utils.dependencies import get_current_user
 from app.services.skill_gap_service import skill_gap_service
+from app.services.notification_service import notification_service
 from app.schemas.skill_gap import (
     SkillCreateRequest,
     SkillResponse,
@@ -95,6 +96,14 @@ def add_my_skill(
 
     # Recalculate skill gaps with newly added skill
     skill_gap_service.analyze_and_persist_all_gaps(db, current_user.id)
+    notification_service.create_notification(
+        db=db,
+        user_id=current_user.id,
+        title="Skill Added to Profile",
+        message=f"Added '{new_skill.name}' and recalculated your 7 career role matches.",
+        category="skills",
+        link="/skill-gaps",
+    )
     logger.info(f"Skill '{new_skill.name}' added for user {current_user.id}. Gaps recalculated.")
     return new_skill
 

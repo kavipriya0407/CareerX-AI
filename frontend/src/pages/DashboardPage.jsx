@@ -30,6 +30,7 @@ import StatCard from '../components/StatCard';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import api from '../services/api';
+import { formatRelativeTime, formatDateTimeIST } from '../utils/dateTime';
 
 const ACTIVITY_STYLE = {
   resume: { icon: FileText, iconBg: 'bg-blue-50 text-blue-600' },
@@ -37,17 +38,6 @@ const ACTIVITY_STYLE = {
   interview: { icon: Sparkles, iconBg: 'bg-violet-50 text-violet-600' },
   skill: { icon: Target, iconBg: 'bg-amber-50 text-amber-600' },
   progress: { icon: TrendingUp, iconBg: 'bg-sky-50 text-sky-600' },
-};
-
-const formatRelativeTime = (isoString) => {
-  if (!isoString) return 'Recently';
-  const date = new Date(isoString);
-  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 60) return 'Just now';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
-  return date.toLocaleDateString();
 };
 
 const DashboardPage = () => {
@@ -135,8 +125,13 @@ const DashboardPage = () => {
                 </span>
               </div>
               <p className="text-sm text-slate-300 mt-1 max-w-xl">
-                {user?.major || 'Computer Science'} • {user?.university || 'Engineering Campus'} • Class of{' '}
-                {user?.graduation_year || '2026'}
+                {[
+                  user?.major,
+                  user?.university,
+                  user?.graduation_year ? `Class of ${user.graduation_year}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' • ') || 'Complete your academic profile to personalize insights'}
               </p>
             </div>
           </div>
@@ -150,12 +145,11 @@ const DashboardPage = () => {
             </Link>
             <Link to="/interview-prep">
               <Button
-                variant="outline"
+                variant="glass"
                 size="sm"
-                className="bg-navy-900/80 border-navy-700 text-white hover:bg-navy-800"
                 icon={Sparkles}
               >
-                Mock Interview
+                AI Mock Interview
               </Button>
             </Link>
           </div>
@@ -435,7 +429,10 @@ const DashboardPage = () => {
                           <p className="text-xs font-medium text-slate-800 leading-snug">
                             {act.title}
                           </p>
-                          <span className="text-[11px] text-slate-400 mt-0.5 block">
+                          <span
+                            className="text-[11px] text-slate-400 mt-0.5 block"
+                            title={formatDateTimeIST(act.timestamp)}
+                          >
                             {formatRelativeTime(act.timestamp)}
                           </span>
                         </div>

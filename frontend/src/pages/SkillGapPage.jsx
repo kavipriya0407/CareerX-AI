@@ -22,7 +22,7 @@ import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import { Link } from 'react-router-dom';
-import api from '../services/api';
+import api, { notifyNotificationsUpdated } from '../services/api';
 
 const SkillGapPage = () => {
   const [loading, setLoading] = useState(true);
@@ -89,8 +89,9 @@ const SkillGapPage = () => {
       });
       setNewSkillName('');
       setIsAddingSkill(false);
-      // Refresh gap calculations and skills
+      // Refresh gap calculations, skills, and notification bell
       await fetchSkillGapData();
+      notifyNotificationsUpdated();
     } catch (err) {
       console.error('Failed to add skill:', err);
       alert(err.response?.data?.detail || 'Failed to add skill. Please try again.');

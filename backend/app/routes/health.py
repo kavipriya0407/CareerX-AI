@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from sqlalchemy import text
 from app.config import settings
 from app.database import engine
+from app.services.ai_service import ai_service
+from app.utils.datetime_utils import now_ist
 
 router = APIRouter(prefix="/health", tags=["Health"])
 
@@ -20,7 +22,7 @@ def health_check():
     except Exception:
         db_status = "unavailable"
 
-    ai_configured = bool((settings.AI_API_KEY or "").strip())
+    ai_configured = ai_service.is_configured()
 
     return {
         "status": "online",
@@ -30,5 +32,7 @@ def health_check():
         "database": db_status,
         "database_engine": db_engine,
         "ai_configured": ai_configured,
-        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "ai_provider": settings.LLM_PROVIDER.lower().strip(),
+        "timestamp": now_ist().isoformat(),
+        "timestamp_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }

@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends
+from typing import Optional, Annotated
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
 from app.utils.dependencies import get_current_user
 from app.services.interview_service import interview_service
+from app.services.notification_service import notification_service
 from app.schemas.interview import (
     InterviewGenerateRequest,
     InterviewSessionResponse,
@@ -21,14 +23,20 @@ router = APIRouter(prefix="/interview", tags=["AI Interview Prep"])
     summary="Retrieve saved mock interview questions and evaluation feedback",
 )
 def get_interview_questions(
+    role_track: Annotated[
+        Optional[str],
+        Query(description="Optional domain track (e.g. 'Python Developer', 'Machine Learning Engineer')"),
+    ] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
-    Fetch the student's active mock interview session from the database,
+    Fetch the student's mock interview session for the selected domain from the database,
     initializing a personalized question set on first visit.
     """
-    return interview_service.get_or_initialize_questions(db, current_user.id)
+    return interview_service.get_or_initialize_questions(
+        db, current_user.id, role_track=role_track
+    )
 
 
 @router.post(
@@ -61,9 +69,18 @@ def evaluate_answer(
     db: Session = Depends(get_db),
 ):
     """Evaluate candidate answer and save score/feedback in interview_results."""
-    return interview_service.evaluate_and_persist_answer(
+    result = interview_service.evaluate_and_persist_answer(
         db=db,
         user_id=current_user.id,
         question_id=req.question_id,
         answer=req.answer,
     )
+    notification_service.create_notification(
+        db=db,
+        user_id=current_user.id,
+        title="Mock Interview Evaluated",
+        message=f"Your interview answer scored {result.score} ({result.rating}).",
+        category="interview",
+        link="/interview-prep",
+    )
+    return result

@@ -20,6 +20,8 @@ from app.utils.security import (
     validate_password_strength
 )
 from app.utils.dependencies import get_current_user
+from app.utils.datetime_utils import now_ist
+from app.services.notification_service import notification_service
 
 logger = logging.getLogger("careerx.auth")
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -68,6 +70,9 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
         university=req.university.strip() if req.university else None,
         major=req.major.strip() if req.major else None,
         graduation_year=req.graduation_year,
+        github_url=req.github_url.strip() if req.github_url else None,
+        bio=req.bio.strip() if req.bio else None,
+        permanent_address=req.permanent_address.strip() if req.permanent_address else None,
         is_active=True
     )
 
@@ -75,6 +80,14 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
+        notification_service.create_notification(
+            db=db,
+            user_id=new_user.id,
+            title="Welcome to CareerX AI",
+            message="Complete your student profile and upload your resume to unlock personalized career insights.",
+            category="welcome",
+            link="/profile",
+        )
         logger.info(f"Student successfully registered: id={new_user.id}, email={new_user.email}")
         return new_user
     except IntegrityError:
@@ -123,6 +136,16 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
     # Generate signed JWT access token with student user ID as subject
     access_token = create_access_token(subject=user.id)
 
+    login_time_ist = now_ist().strftime("%d %b %Y, %I:%M %p IST")
+    notification_service.create_notification(
+        db=db,
+        user_id=user.id,
+        title="Signed In",
+        message=f"Signed in to your CareerX AI account at {login_time_ist}.",
+        category="security",
+        link="/dashboard",
+    )
+
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
@@ -156,17 +179,40 @@ def update_profile(
     Protected fields (id, email, password, timestamps) are immutable via this endpoint.
     """
     if req.full_name is not None:
-        current_user.full_name = req.full_name.strip()
+        cleaned_name = req.full_name.strip()
+        if len(cleaned_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Full name must be at least 2 characters."
+            )
+        current_user.full_name = cleaned_name
     if req.university is not None:
-        current_user.university = req.university.strip() if req.university else None
+        current_user.university = req.university.strip() or None
     if req.major is not None:
-        current_user.major = req.major.strip() if req.major else None
-    if req.graduation_year is not None:
+        current_user.major = req.major.strip() or None
+    if "graduation_year" in req.model_fields_set:
         current_user.graduation_year = req.graduation_year
+    if req.github_url is not None:
+        cleaned_github = req.github_url.strip()
+        if cleaned_github and not cleaned_github.startswith(("http://", "https://")):
+            cleaned_github = f"https://{cleaned_github}"
+        current_user.github_url = cleaned_github or None
+    if req.bio is not None:
+        current_user.bio = req.bio.strip() or None
+    if req.permanent_address is not None:
+        current_user.permanent_address = req.permanent_address.strip() or None
 
     try:
         db.commit()
         db.refresh(current_user)
+        notification_service.create_notification(
+            db=db,
+            user_id=current_user.id,
+            title="Profile Updated",
+            message="Your student profile details were saved permanently.",
+            category="profile",
+            link="/profile",
+        )
         logger.info(f"Student profile updated: id={current_user.id}")
         return current_user
     except Exception as e:

@@ -1,6 +1,8 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional, Literal
-from datetime import date, datetime
+from datetime import date
+
+from app.utils.datetime_utils import ISTDatetime
 
 
 class ProgressCreateRequest(BaseModel):
@@ -25,7 +27,7 @@ class ProgressItemResponse(BaseModel):
     status: str
     hours_spent: float
     logged_date: Optional[date] = None
-    created_at: datetime
+    created_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)
 

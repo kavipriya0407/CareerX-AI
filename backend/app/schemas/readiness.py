@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional
-from datetime import datetime
+
+from app.utils.datetime_utils import ISTDatetime, OptionalISTDatetime
 
 
 class ReadinessCriterionItem(BaseModel):
@@ -16,7 +17,7 @@ class ReadinessHistoryPoint(BaseModel):
     id: int
     overall_score: float
     percentile: Optional[float] = None
-    created_at: datetime
+    created_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -30,7 +31,7 @@ class ReadinessScoreResponse(BaseModel):
     next_priority: str
     criteria: List[ReadinessCriterionItem] = Field(default_factory=list)
     score_history: List[ReadinessHistoryPoint] = Field(default_factory=list)
-    last_calculated_at: Optional[datetime] = None
+    last_calculated_at: OptionalISTDatetime = None
     disclaimer: str = (
         "Diagnostic assessment for student preparation guidance. "
         "Does not guarantee employment outcomes."

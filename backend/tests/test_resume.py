@@ -171,6 +171,32 @@ def test_upload_resume_and_database_persistence():
     db.close()
     print("PASS: test_upload_resume_and_database_persistence")
 
+
+def test_duplicate_education_removal():
+    """Verify headline/summary repetitions of B.Tech AI & Data Science are deduplicated to 1 clean record."""
+    sample_text = (
+        "Madhushree K\n"
+        "B.Tech – Artificial Intelligence & Data Science\n"
+        "9384777464 | madhushree@example.com | github.com/madhushree\n\n"
+        "SUMMARY\n"
+        "B.Tech Artificial Intelligence and Data Science student with an 8.7 CGPA and hands-on learning in Python.\n\n"
+        "EDUCATION\n"
+        "B.Tech – Artificial Intelligence & Data Science\n"
+        "CGPA: 8.7/10\n"
+        "VSB Engineering College\n"
+        "2022 - 2026\n\n"
+        "SKILLS\n"
+        "Python, Java, FastAPI, Docker, SQL\n"
+    )
+    parsed = resume_parser.parse_sections(sample_text)
+    edus = parsed["education"]
+    assert len(edus) == 1, f"Expected 1 deduplicated education item, got {len(edus)}: {edus}"
+    assert "Artificial Intelligence" in edus[0]["degree"]
+    assert edus[0]["institution"] == "VSB Engineering College"
+    assert edus[0]["gpa"] == "8.7/10"
+    assert edus[0]["year"] == "2022 - 2026"
+    print("PASS: test_duplicate_education_removal")
+
 def run_all():
     print("====================================================")
     print("Starting Automated Task 2 (Resume Analyzer) Test Suite")
@@ -181,6 +207,7 @@ def run_all():
         test_empty_scanned_pdf_rejection()
         test_corrupted_pdf_rejection()
         test_upload_resume_and_database_persistence()
+        test_duplicate_education_removal()
         print("====================================================")
         print(">>> ALL RESUME ANALYZER TESTS PASSED WITH 100% SUCCESS <<<")
         print("====================================================")

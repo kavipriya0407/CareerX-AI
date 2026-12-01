@@ -29,7 +29,11 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const requestUrl = error.config?.url || '';
+    const isCredentialCheck =
+      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/change-password');
+
+    if (error.response && error.response.status === 401 && !isCredentialCheck) {
       // Token is expired, invalid, or revoked
       localStorage.removeItem('careerx_token');
       localStorage.removeItem('careerx_user');
@@ -43,5 +47,9 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+export const notifyNotificationsUpdated = () => {
+  window.dispatchEvent(new Event('careerx:notifications-updated'));
+};
 
 export default api;

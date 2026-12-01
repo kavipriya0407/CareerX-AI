@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional
-from datetime import datetime
+
+from app.utils.datetime_utils import ISTDatetime
 
 class SkillCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Name of the skill, e.g. Python, Docker")
@@ -14,7 +15,7 @@ class SkillResponse(BaseModel):
     category: Optional[str] = "General"
     proficiency: Optional[str] = "Intermediate"
     is_verified: bool = True
-    created_at: datetime
+    created_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)
 

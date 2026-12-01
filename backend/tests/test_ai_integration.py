@@ -130,14 +130,15 @@ SAMPLE_VALID_AI_JSON = {
 
 def test_missing_api_key():
     """Verify that calling AI service without configured API key raises HTTP 400."""
-    with patch.object(settings, "AI_API_KEY", ""):
-        service = AIService()
-        try:
-            service.analyze_resume_text(SAMPLE_RESUME_TEXT)
-            assert False, "Should have raised HTTPException for missing API key"
-        except HTTPException as exc:
-            assert exc.status_code == 400
-            assert "AI API key is missing" in exc.detail
+    with patch.object(settings, "AI_API_KEY", ""), patch.dict(os.environ, {"AI_API_KEY": ""}, clear=False):
+        with patch.object(AIService, "_read_runtime_env", return_value={}):
+            service = AIService()
+            try:
+                service.analyze_resume_text(SAMPLE_RESUME_TEXT)
+                assert False, "Should have raised HTTPException for missing API key"
+            except HTTPException as exc:
+                assert exc.status_code == 400
+                assert "AI API key is missing" in exc.detail
     print("PASS: test_missing_api_key")
 
 def test_successful_ai_analysis():
@@ -290,6 +291,51 @@ def test_database_persistence_and_route_integration():
         db.close()
         teardown_test_db()
 
+
+def test_gemini_404_model_fallback():
+    """Verify deprecated Gemini model 404 automatically falls back to active Gemini Flash model."""
+    with patch.object(settings, "AI_API_KEY", "test-valid-api-key"):
+        with patch.object(settings, "LLM_PROVIDER", "gemini"):
+            with patch.object(settings, "AI_MODEL_NAME", "gemini-1.5-flash"):
+                with patch.object(AIService, "_read_runtime_env", return_value={}):
+                    resp_404 = MagicMock()
+                    resp_404.status_code = 404
+                    resp_404.text = "models/gemini-1.5-flash is not found for API version v1beta"
+
+                    resp_200 = MagicMock()
+                    resp_200.status_code = 200
+                    resp_200.json.return_value = {
+                        "candidates": [{"content": {"parts": [{"text": json.dumps(SAMPLE_VALID_AI_JSON)}]}}]
+                    }
+
+                    with patch("httpx.Client.post", side_effect=[resp_404, resp_200]) as mock_post:
+                        service = AIService()
+                        result = service.analyze_resume_text(SAMPLE_RESUME_TEXT, filename="Alex_Chen.pdf")
+                        assert result.explainable_score.overall_score == 88.5
+                        assert mock_post.call_count == 2
+                        second_url = mock_post.call_args_list[1][0][0]
+                        assert "gemini-3-flash-preview" in second_url
+    print("PASS: test_gemini_404_model_fallback")
+
+
+def test_gemini_invalid_key_returns_502_not_401():
+    """Verify invalid Gemini key returns HTTP 502 so client JWT interceptor never logs user out."""
+    with patch.object(settings, "AI_API_KEY", "bad-gemini-key"):
+        with patch.object(settings, "LLM_PROVIDER", "gemini"):
+            bad_resp = MagicMock()
+            bad_resp.status_code = 400
+            bad_resp.text = '{"error": {"status": "INVALID_ARGUMENT", "message": "API_KEY_INVALID"}}'
+            with patch("httpx.Client.post", return_value=bad_resp):
+                service = AIService()
+                try:
+                    service.analyze_resume_text(SAMPLE_RESUME_TEXT)
+                    assert False, "Invalid API key should raise HTTPException"
+                except HTTPException as exc:
+                    assert exc.status_code == 502, f"Expected 502, got {exc.status_code}"
+                    assert "authentication failed" in exc.detail.lower()
+    print("PASS: test_gemini_invalid_key_returns_502_not_401")
+
+
 if __name__ == "__main__":
     print("=" * 56)
     print("Starting Automated Task 3 (Real AI Integration) Test Suite")
@@ -300,6 +346,8 @@ if __name__ == "__main__":
     test_api_rate_limit_handling()
     test_api_timeout_handling()
     test_database_persistence_and_route_integration()
+    test_gemini_404_model_fallback()
+    test_gemini_invalid_key_returns_502_not_401()
     print("=" * 56)
     print(">>> ALL TASK 3 AI INTEGRATION TESTS PASSED 100% <<<")
     print("=" * 56)

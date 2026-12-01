@@ -11,7 +11,7 @@ import {
 import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
-import api from '../services/api';
+import api, { notifyNotificationsUpdated } from '../services/api';
 
 const ROLE_OPTIONS = [
   'Auto (Top Match)',
@@ -27,7 +27,7 @@ const ROLE_OPTIONS = [
 const InterviewPrepPage = () => {
   const [questions, setQuestions] = useState([]);
   const [activeQuestionId, setActiveQuestionId] = useState(null);
-  const [userAnswer, setUserAnswer] = useState('');
+  const [answersByQuestionId, setAnswersByQuestionId] = useState({});
   const [evaluationResult, setEvaluationResult] = useState(null);
 
   const [selectedRole, setSelectedRole] = useState('Auto (Top Match)');
@@ -48,7 +48,7 @@ const InterviewPrepPage = () => {
     fetchSession();
   }, []);
 
-  const applySession = (sessionData) => {
+  const applySession = (sessionData, { resetDrafts = false } = {}) => {
     const qs = sessionData?.questions || [];
     setQuestions(qs);
     setSessionMeta({
@@ -58,24 +58,37 @@ const InterviewPrepPage = () => {
       evaluated_count: sessionData?.evaluated_count || 0,
     });
 
+    // Build per-question answer map from saved DB evaluations so questions never share answers
+    setAnswersByQuestionId((prev) => {
+      const nextMap = resetDrafts ? {} : { ...prev };
+      qs.forEach((q) => {
+        if (q.latest_answer !== null && q.latest_answer !== undefined) {
+          nextMap[q.id] = q.latest_answer;
+        } else if (resetDrafts || !(q.id in nextMap)) {
+          nextMap[q.id] = '';
+        }
+      });
+      return nextMap;
+    });
+
     if (qs.length > 0) {
       const first = qs[0];
       setActiveQuestionId(first.id);
-      setUserAnswer(first.latest_answer || '');
       setEvaluationResult(first.feedback || null);
     } else {
       setActiveQuestionId(null);
-      setUserAnswer('');
       setEvaluationResult(null);
     }
   };
 
-  const fetchSession = async () => {
+  const fetchSession = async (roleTrack = null) => {
     setLoading(true);
     setError('');
+    setEvalError('');
     try {
-      const res = await api.get('/interview/questions', { timeout: 45000 });
-      applySession(res.data);
+      const params = roleTrack && roleTrack !== 'Auto (Top Match)' ? { role_track: roleTrack } : {};
+      const res = await api.get('/interview/questions', { params, timeout: 45000 });
+      applySession(res.data, { resetDrafts: true });
     } catch (err) {
       console.error('Failed to load interview session:', err);
       setError(
@@ -85,6 +98,12 @@ const InterviewPrepPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRoleChange = async (newRole) => {
+    setSelectedRole(newRole);
+    setEvaluationResult(null);
+    await fetchSession(newRole);
   };
 
   const handleGenerateNew = async () => {
@@ -97,7 +116,7 @@ const InterviewPrepPage = () => {
         count: 5,
       };
       const res = await api.post('/interview/generate', payload, { timeout: 45000 });
-      applySession(res.data);
+      applySession(res.data, { resetDrafts: true });
     } catch (err) {
       console.error('Failed to generate interview questions:', err);
       setError(err.response?.data?.detail || 'Failed to generate new questions.');
@@ -107,21 +126,34 @@ const InterviewPrepPage = () => {
   };
 
   const activeQuestion = questions.find((q) => q.id === activeQuestionId) || questions[0];
+  const currentAnswer = activeQuestion
+    ? answersByQuestionId[activeQuestion.id] ?? activeQuestion.latest_answer ?? ''
+    : '';
+
+  const handleAnswerChange = (value) => {
+    if (!activeQuestion) return;
+    setAnswersByQuestionId((prev) => ({
+      ...prev,
+      [activeQuestion.id]: value,
+    }));
+    setEvalError('');
+  };
 
   const handleSelectQuestion = (q) => {
     setActiveQuestionId(q.id);
-    setUserAnswer(q.latest_answer || '');
     setEvaluationResult(q.feedback || null);
     setEvalError('');
   };
 
   const handleEvaluate = async () => {
     if (!activeQuestion) return;
-    if (userAnswer.trim().length < 10) {
+    const answerText = currentAnswer.trim();
+    if (answerText.length < 10) {
       setEvalError('Please write at least 10 characters before requesting evaluation.');
       return;
     }
 
+    const targetQuestionId = activeQuestion.id;
     setEvaluating(true);
     setEvalError('');
 
@@ -129,8 +161,8 @@ const InterviewPrepPage = () => {
       const res = await api.post(
         '/interview/evaluate',
         {
-          question_id: activeQuestion.id,
-          answer: userAnswer.trim(),
+          question_id: targetQuestionId,
+          answer: answerText,
         },
         { timeout: 45000 }
       );
@@ -145,11 +177,15 @@ const InterviewPrepPage = () => {
         evaluated_at: res.data.evaluated_at,
       };
 
-      setEvaluationResult(newFeedback);
+      setAnswersByQuestionId((prev) => ({
+        ...prev,
+        [targetQuestionId]: answerText,
+      }));
+
       setQuestions((prev) => {
         const updated = prev.map((item) =>
-          item.id === activeQuestion.id
-            ? { ...item, latest_answer: userAnswer.trim(), feedback: newFeedback }
+          item.id === targetQuestionId
+            ? { ...item, latest_answer: answerText, feedback: newFeedback }
             : item
         );
         const scores = updated
@@ -165,6 +201,14 @@ const InterviewPrepPage = () => {
         }));
         return updated;
       });
+
+      setActiveQuestionId((currId) => {
+        if (currId === targetQuestionId) {
+          setEvaluationResult(newFeedback);
+        }
+        return currId;
+      });
+      notifyNotificationsUpdated();
     } catch (err) {
       console.error('Failed to evaluate interview answer:', err);
       let msg = 'Failed to evaluate answer. Please try again.';
@@ -218,7 +262,7 @@ const InterviewPrepPage = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
+            onChange={(e) => handleRoleChange(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
           >
             {ROLE_OPTIONS.map((role) => (
@@ -325,9 +369,10 @@ const InterviewPrepPage = () => {
                   Your Answer
                 </label>
                 <textarea
+                  key={activeQuestion.id}
                   rows={5}
-                  value={userAnswer}
-                  onChange={(e) => setUserAnswer(e.target.value)}
+                  value={currentAnswer}
+                  onChange={(e) => handleAnswerChange(e.target.value)}
                   placeholder="Type your structured technical answer here..."
                   className="w-full p-4 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm leading-relaxed"
                 />
@@ -338,7 +383,7 @@ const InterviewPrepPage = () => {
 
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-400">
-                    {userAnswer.length} characters • Tip: Mention trade-offs, complexity, or concrete examples.
+                    {currentAnswer.length} characters • Tip: Mention trade-offs, complexity, or concrete examples.
                   </span>
                   <Button
                     variant="primary"

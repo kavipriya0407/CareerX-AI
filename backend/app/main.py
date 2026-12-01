@@ -1,12 +1,14 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from datetime import datetime
 import logging
 
 from app.config import settings
 from app.database import init_db
-from app.routes import health, auth, resume, skills, career, courses, interview, progress, dashboard
+from app.utils.datetime_utils import now_ist
+from app.routes import health, auth, resume, skills, career, courses, interview, progress, dashboard, notifications
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("careerx.main")
@@ -49,6 +51,7 @@ app.include_router(courses.router, prefix="/api")
 app.include_router(interview.router, prefix="/api")
 app.include_router(progress.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
+app.include_router(notifications.router, prefix="/api")
 
 # Direct root health aliases
 @app.get("/health", tags=["Health"])
@@ -59,8 +62,17 @@ def direct_health():
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
-        "timestamp": datetime.utcnow().isoformat() + "Z"
+        "timestamp": now_ist().isoformat(),
     }
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception(f"Unhandled server error on {request.method} {request.url.path}: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "An internal server error occurred. Please try again."},
+    )
 
 # Root index
 @app.get("/")
@@ -97,7 +109,8 @@ def api_index():
             "/api/interview/generate",
             "/api/interview/evaluate",
             "/api/progress",
-            "/api/dashboard/overview"
+            "/api/dashboard/overview",
+            "/api/notifications"
         ]
     }
 

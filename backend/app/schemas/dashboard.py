@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
-from datetime import datetime
 
+from app.utils.datetime_utils import ISTDatetime, OptionalISTDatetime
 from app.schemas.readiness import ReadinessCriterionItem
 from app.schemas.progress import WeeklyVelocityPoint
 
@@ -13,7 +13,7 @@ class DashboardResumeSummary(BaseModel):
     latest_filename: Optional[str] = None
     latest_resume_score: Optional[float] = None
     analysis_mode: str
-    last_uploaded_at: Optional[datetime] = None
+    last_uploaded_at: OptionalISTDatetime = None
 
 
 class DashboardRoleSummary(BaseModel):
@@ -28,7 +28,7 @@ class DashboardRoleSummary(BaseModel):
 class DashboardActivityItem(BaseModel):
     id: str
     title: str
-    timestamp: datetime
+    timestamp: ISTDatetime
     activity_type: str  # "resume", "course", "interview", "skill", "progress"
 
 

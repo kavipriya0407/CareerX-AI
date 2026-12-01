@@ -106,6 +106,13 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('careerx_user');
   };
 
+  const refreshUser = async () => {
+    const response = await api.get('/auth/me');
+    setUser(response.data);
+    localStorage.setItem('careerx_user', JSON.stringify(response.data));
+    return response.data;
+  };
+
   const updateProfile = async (updatedFields) => {
     try {
       const response = await api.put('/auth/me', updatedFields);
@@ -113,7 +120,14 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('careerx_user', JSON.stringify(response.data));
       return { success: true, user: response.data };
     } catch (err) {
-      const detail = err.response?.data?.detail || 'Failed to update profile.';
+      let detail = 'Failed to update profile.';
+      if (err.response?.data?.detail) {
+        if (typeof err.response.data.detail === 'string') {
+          detail = err.response.data.detail;
+        } else if (Array.isArray(err.response.data.detail)) {
+          detail = err.response.data.detail.map((e) => e.msg).join(', ');
+        }
+      }
       throw new Error(detail);
     }
   };
@@ -127,6 +141,7 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
+        refreshUser,
         updateProfile,
         isAuthenticated: Boolean(token && user),
       }}

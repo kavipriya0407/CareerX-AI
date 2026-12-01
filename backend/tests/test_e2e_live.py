@@ -114,10 +114,82 @@ def run_e2e():
             token = login_res.json()["access_token"]
             headers = {"Authorization": f"Bearer {token}"}
 
-            # 4. Profile & Change Password
+            # 4. Profile, Graduation Year 2030, Extended Fields & Change Password
             me_res = client.get(f"{base_url}/api/auth/me", headers=headers)
             assert me_res.status_code == 200
             assert me_res.json()["email"] == "jordan.e2e@university.edu"
+
+            prof_put = client.put(
+                f"{base_url}/api/auth/me",
+                json={
+                    "full_name": "Jordan Taylor",
+                    "university": "State Technical Institute",
+                    "major": "B.S. Computer Science",
+                    "graduation_year": 2030,
+                    "github_url": "https://github.com/jordan-taylor",
+                    "bio": "Backend & AI systems student.",
+                    "permanent_address": "101 Tech Park Ave, Austin, TX",
+                },
+                headers=headers,
+            )
+            assert prof_put.status_code == 200, prof_put.text
+            prof_body = prof_put.json()
+            assert prof_body["graduation_year"] == 2030
+            assert prof_body["github_url"] == "https://github.com/jordan-taylor"
+            assert prof_body["permanent_address"] == "101 Tech Park Ave, Austin, TX"
+
+            notif_res = client.get(f"{base_url}/api/notifications", headers=headers)
+            assert notif_res.status_code == 200, notif_res.text
+            notif_body = notif_res.json()
+            assert notif_body["unread_count"] >= 2
+            assert notif_body["notifications"][0]["created_at"].endswith("+05:30"), (
+                f"Expected IST +05:30 timestamp, got {notif_body['notifications'][0]['created_at']}"
+            )
+
+            # Verify multi-account isolation & HTTP 401/403/404/422 handling over live HTTP
+            reg_b = client.post(
+                f"{base_url}/api/auth/register",
+                json={
+                    "full_name": "Second Student",
+                    "email": "second.e2e@university.edu",
+                    "password": "SecondPassword123!",
+                },
+            )
+            assert reg_b.status_code == 201
+            login_b = client.post(
+                f"{base_url}/api/auth/login",
+                json={"email": "second.e2e@university.edu", "password": "SecondPassword123!"},
+            )
+            assert login_b.status_code == 200
+            headers_b = {"Authorization": f"Bearer {login_b.json()['access_token']}"}
+
+            notif_b = client.get(f"{base_url}/api/notifications", headers=headers_b)
+            assert notif_b.status_code == 200
+            assert notif_b.json()["student_id"] != notif_body["student_id"]
+
+            # Cross-user notification mark-read returns 404
+            a_notif_id = notif_body["notifications"][0]["id"]
+            cross_read = client.patch(f"{base_url}/api/notifications/{a_notif_id}/read", headers=headers_b)
+            assert cross_read.status_code == 404
+
+            # Unauthenticated request returns 401
+            unauth = client.get(f"{base_url}/api/notifications")
+            assert unauth.status_code == 401
+
+            # Invalid login returns 401
+            bad_login = client.post(
+                f"{base_url}/api/auth/login",
+                json={"email": "second.e2e@university.edu", "password": "WrongPassword!"},
+            )
+            assert bad_login.status_code == 401
+
+            # Invalid profile graduation year returns 422
+            bad_prof = client.put(
+                f"{base_url}/api/auth/me",
+                json={"graduation_year": 1999},
+                headers=headers_b,
+            )
+            assert bad_prof.status_code == 422
 
             pwd_res = client.post(
                 f"{base_url}/api/auth/change-password",

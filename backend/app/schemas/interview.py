@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List, Optional, Literal
-from datetime import datetime
+
+from app.utils.datetime_utils import ISTDatetime, OptionalISTDatetime
 
 
 class GeneratedInterviewQuestionAI(BaseModel):
@@ -34,7 +35,7 @@ class InterviewFeedbackItem(BaseModel):
     strengths: str
     improvements: str
     sample_key_points: List[str] = Field(default_factory=list)
-    evaluated_at: Optional[datetime] = None
+    evaluated_at: OptionalISTDatetime = None
 
 
 class InterviewQuestionItem(BaseModel):
@@ -43,7 +44,7 @@ class InterviewQuestionItem(BaseModel):
     role: str
     question: str
     context: str
-    created_at: datetime
+    created_at: ISTDatetime
     latest_answer: Optional[str] = None
     feedback: Optional[InterviewFeedbackItem] = None
 
@@ -75,6 +76,6 @@ class InterviewEvaluateResponse(BaseModel):
     improvements: str
     sample_key_points: List[str] = Field(default_factory=list)
     evaluation_mode: str  # "llm" or "rubric_fallback"
-    evaluated_at: datetime
+    evaluated_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)

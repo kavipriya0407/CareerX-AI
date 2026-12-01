@@ -2,6 +2,7 @@ import re
 import logging
 from typing import List, Dict, Any, Tuple, Optional, Set
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.models.career import JobRole, JobRoleSkill, SkillGap
 from app.models.skill import Skill
@@ -171,26 +172,32 @@ class SkillGapService:
         for role_data in CAREER_ROLES_DATA:
             slug = role_data["slug"]
             if slug not in existing_roles:
-                new_role = JobRole(
-                    title=role_data["title"],
-                    slug=slug,
-                    description=role_data["description"],
-                    demand_level=role_data["demand_level"]
-                )
-                db.add(new_role)
-                db.commit()
-                db.refresh(new_role)
-
-                # Seed required skills
-                for skill_name in role_data["required_skills"]:
-                    role_skill = JobRoleSkill(
-                        job_role_id=new_role.id,
-                        skill_name=skill_name,
-                        is_required=True
+                try:
+                    new_role = JobRole(
+                        title=role_data["title"],
+                        slug=slug,
+                        description=role_data["description"],
+                        demand_level=role_data["demand_level"]
                     )
-                    db.add(role_skill)
-                db.commit()
-                seeded_roles.append(new_role)
+                    db.add(new_role)
+                    db.commit()
+                    db.refresh(new_role)
+
+                    # Seed required skills
+                    for skill_name in role_data["required_skills"]:
+                        role_skill = JobRoleSkill(
+                            job_role_id=new_role.id,
+                            skill_name=skill_name,
+                            is_required=True
+                        )
+                        db.add(role_skill)
+                    db.commit()
+                    seeded_roles.append(new_role)
+                except IntegrityError:
+                    db.rollback()
+                    existing = db.query(JobRole).filter(JobRole.slug == slug).first()
+                    if existing:
+                        seeded_roles.append(existing)
             else:
                 role = existing_roles[slug]
                 # Check if skills need to be populated
