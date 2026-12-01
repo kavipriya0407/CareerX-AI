@@ -1,0 +1,463 @@
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  FileText,
+  Target,
+  GraduationCap,
+  Sparkles,
+  Award,
+  ArrowRight,
+  Clock,
+  AlertTriangle,
+  UploadCloud,
+  ChevronRight,
+  Loader2,
+  AlertCircle,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
+import { useAuth } from '../context/AuthContext';
+import Card from '../components/Card';
+import StatCard from '../components/StatCard';
+import Badge from '../components/Badge';
+import Button from '../components/Button';
+import api from '../services/api';
+
+const ACTIVITY_STYLE = {
+  resume: { icon: FileText, iconBg: 'bg-blue-50 text-blue-600' },
+  course: { icon: GraduationCap, iconBg: 'bg-emerald-50 text-emerald-600' },
+  interview: { icon: Sparkles, iconBg: 'bg-violet-50 text-violet-600' },
+  skill: { icon: Target, iconBg: 'bg-amber-50 text-amber-600' },
+  progress: { icon: TrendingUp, iconBg: 'bg-sky-50 text-sky-600' },
+};
+
+const formatRelativeTime = (isoString) => {
+  if (!isoString) return 'Recently';
+  const date = new Date(isoString);
+  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
+  return date.toLocaleDateString();
+};
+
+const DashboardPage = () => {
+  const { user } = useAuth();
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchDashboard();
+  }, []);
+
+  const fetchDashboard = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get('/dashboard/overview');
+      setOverview(res.data);
+    } catch (err) {
+      console.error('Failed to load dashboard overview:', err);
+      setError(
+        err.response?.data?.detail ||
+          'Failed to load dashboard analytics. Please ensure your backend is running.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[440px] space-y-4">
+        <Loader2 className="w-10 h-10 text-violet-600 animate-spin" />
+        <div className="text-center">
+          <h3 className="text-base font-bold text-slate-800">Loading Career Intelligence</h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Aggregating your readiness score, skill matches, resume status, and learning velocity...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{error}</p>
+          <Button variant="outline" size="sm" onClick={fetchDashboard}>
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const readinessScore = Math.round(overview?.readiness_score || 0);
+  const resumeStatus = overview?.resume_status || {};
+  const totalSkills = overview?.total_skills_identified || 0;
+  const missingCount = overview?.missing_skills_count || 0;
+  const velocityChart = overview?.velocity_chart || [];
+  const criteria = overview?.criteria || [];
+  const recommendedRoles = overview?.recommended_roles || [];
+  const recentActivities = overview?.recent_activities || [];
+
+  return (
+    <div className="space-y-8">
+      {/* 1. Welcome & Student Profile Section */}
+      <div className="bg-gradient-to-r from-navy-950 via-navy-900 to-violet-950 rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial-gradient from-violet-600/10 to-transparent pointer-events-none" />
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-500 to-indigo-500 flex items-center justify-center font-bold text-2xl text-white shadow-lg shadow-violet-500/25 shrink-0">
+              {user?.full_name ? user.full_name[0] : 'S'}
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                  Welcome back, {user?.full_name || 'Student'}!
+                </h2>
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-violet-500/30 text-violet-300 border border-violet-400/30">
+                  {overview?.status_tier || 'Student Member'}
+                </span>
+              </div>
+              <p className="text-sm text-slate-300 mt-1 max-w-xl">
+                {user?.major || 'Computer Science'} • {user?.university || 'Engineering Campus'} • Class of{' '}
+                {user?.graduation_year || '2026'}
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Action Buttons */}
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/resume-analyzer">
+              <Button variant="primary" size="sm" icon={UploadCloud}>
+                {resumeStatus.has_resume ? 'Upload New Resume' : 'Upload Resume'}
+              </Button>
+            </Link>
+            <Link to="/interview-prep">
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-navy-900/80 border-navy-700 text-white hover:bg-navy-800"
+                icon={Sparkles}
+              >
+                Mock Interview
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Core Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <StatCard
+          title="Career Readiness Score"
+          value={`${readinessScore} / 100`}
+          subtitle={overview?.status_tier || 'Audit Score'}
+          badgeText={overview?.percentile ? `Top ${Math.max(1, Math.round(100 - overview.percentile))}%` : 'Live'}
+          isPositive={readinessScore >= 60}
+          icon={Award}
+          iconColor="text-violet-600"
+          iconBg="bg-violet-50"
+        />
+
+        <StatCard
+          title="Resume Analysis Status"
+          value={resumeStatus.has_resume ? resumeStatus.analysis_mode : 'No Resume'}
+          subtitle={
+            resumeStatus.has_resume
+              ? resumeStatus.latest_filename
+              : 'Upload a PDF to extract skills'
+          }
+          badgeText={resumeStatus.has_resume ? `${resumeStatus.total_resumes} Saved` : 'Pending'}
+          icon={FileText}
+          iconColor="text-blue-600"
+          iconBg="bg-blue-50"
+        />
+
+        <StatCard
+          title="Total Skills Identified"
+          value={`${totalSkills} Skills`}
+          subtitle="Synced from resume & profile"
+          badgeText={totalSkills > 0 ? 'Verified' : 'Add Skills'}
+          isPositive={totalSkills > 0}
+          icon={Target}
+          iconColor="text-emerald-600"
+          iconBg="bg-emerald-50"
+        />
+
+        <StatCard
+          title="Missing Skills Count"
+          value={`${missingCount} Missing`}
+          subtitle={
+            overview?.top_target_role
+              ? `For ${overview.top_target_role}`
+              : 'Target role gaps'
+          }
+          badgeText="Actionable"
+          isPositive={missingCount <= 3}
+          icon={AlertTriangle}
+          iconColor="text-amber-600"
+          iconBg="bg-amber-50"
+        />
+      </div>
+
+      {/* 3. Skill Development Chart & Readiness Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2">
+          <Card className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+                  Skill Development Velocity
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Completed vs in-progress tracked skills over the last 6 weeks ({overview?.weekly_hours || 0} hrs this week)
+                </p>
+              </div>
+              <Link to="/progress-tracker">
+                <Button variant="ghost" size="sm" icon={ChevronRight}>
+                  View Analytics
+                </Button>
+              </Link>
+            </div>
+
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={velocityChart} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorCompleted" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#7c3aed" stopOpacity={0.0} />
+                    </linearGradient>
+                    <linearGradient id="colorInProgress" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                  <XAxis dataKey="week" stroke="#94a3b8" fontSize={12} tickLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderRadius: '12px',
+                      color: '#ffffff',
+                      border: 'none',
+                      boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="completed"
+                    name="Skills Mastered"
+                    stroke="#7c3aed"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#colorCompleted)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="in_progress"
+                    name="In Progress"
+                    stroke="#38bdf8"
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill="url(#colorInProgress)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center gap-4">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-violet-600"></span>
+                  Skills Mastered
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                  Currently Learning
+                </span>
+              </div>
+              <span className="font-medium text-slate-600">
+                {overview?.completed_progress_skills || 0} Tracked Mastered
+              </span>
+            </div>
+          </Card>
+        </div>
+
+        {/* Explainable Readiness Breakdown */}
+        <div>
+          <Card className="p-6 h-full flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-bold text-slate-900">Score Breakdown</h3>
+                <Link to="/readiness-score" className="text-xs text-violet-600 font-semibold hover:underline">
+                  Full Audit
+                </Link>
+              </div>
+
+              <div className="space-y-4">
+                {criteria.map((item, idx) => (
+                  <div key={idx}>
+                    <div className="flex items-center justify-between text-xs font-medium mb-1">
+                      <span className="text-slate-700">{item.category}</span>
+                      <span className="text-slate-900 font-bold">{Math.round(item.score)}%</span>
+                    </div>
+                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-violet-600 h-full rounded-full transition-all duration-500"
+                        style={{ width: `${item.score}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 pt-4 bg-violet-50/50 p-3.5 rounded-xl border border-violet-100">
+              <p className="text-xs text-violet-900 leading-relaxed">
+                <strong>Next Priority:</strong> {overview?.next_priority}
+              </p>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* 4. Recommended Job Roles & Recent Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2">
+          <Card className="p-6">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+                  Target Role Compatibility
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Top career tracks ranked live from your skill profile
+                </p>
+              </div>
+              <Link to="/career-recommendations">
+                <Button variant="ghost" size="sm" icon={ChevronRight}>
+                  Explore All Roles
+                </Button>
+              </Link>
+            </div>
+
+            <div className="space-y-3.5">
+              {recommendedRoles.map((role) => (
+                <div
+                  key={role.role_slug}
+                  className="p-4 rounded-xl border border-slate-100 hover:border-violet-200 hover:bg-violet-50/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-semibold text-slate-900 text-sm">{role.role_title}</h4>
+                      <Badge variant={role.match_percentage >= 80 ? 'success' : 'violet'} size="sm">
+                        {role.compatibility_level}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {role.skills_needed.length > 0 ? (
+                        <>
+                          Priority gaps:{' '}
+                          <span className="text-slate-700 font-medium">
+                            {role.skills_needed.join(', ')}
+                          </span>
+                        </>
+                      ) : (
+                        'All core required skills matched!'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-4 self-end sm:self-center">
+                    <div className="text-right">
+                      <span className="text-base font-extrabold text-violet-700">
+                        {Math.round(role.match_percentage)}%
+                      </span>
+                      <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
+                        Match
+                      </p>
+                    </div>
+                    <Link to="/skill-gaps">
+                      <button className="p-2 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-white border border-slate-200">
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        {/* Recent Activity Stream */}
+        <div>
+          <Card className="p-6 h-full flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-5">
+                <h3 className="text-base font-bold text-slate-900">Recent Milestones</h3>
+                <Clock className="w-4 h-4 text-slate-400" />
+              </div>
+
+              {recentActivities.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400 space-y-2">
+                  <p>No activity recorded yet.</p>
+                  <p>Upload a resume, practice an interview, or log a skill to start building your timeline.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {recentActivities.map((act) => {
+                    const style = ACTIVITY_STYLE[act.activity_type] || ACTIVITY_STYLE.skill;
+                    const Icon = style.icon;
+                    return (
+                      <div key={act.id} className="flex items-start gap-3">
+                        <div className={`p-2 rounded-xl shrink-0 ${style.iconBg}`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="overflow-hidden">
+                          <p className="text-xs font-medium text-slate-800 leading-snug">
+                            {act.title}
+                          </p>
+                          <span className="text-[11px] text-slate-400 mt-0.5 block">
+                            {formatRelativeTime(act.timestamp)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-100">
+              <Link to="/progress-tracker" className="w-full">
+                <Button variant="outline" size="sm" className="w-full text-xs" icon={ArrowRight}>
+                  View Complete Activity Log
+                </Button>
+              </Link>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default DashboardPage;

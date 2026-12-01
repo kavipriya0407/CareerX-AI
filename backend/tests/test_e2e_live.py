@@ -1,0 +1,251 @@
+import os
+import sys
+import time
+import subprocess
+import httpx
+import pymupdf as fitz
+
+BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+E2E_DB_PATH = os.path.join(BACKEND_DIR, "test_e2e_live.db")
+
+
+def _generate_pdf_bytes() -> bytes:
+    doc = fitz.open()
+    page = doc.new_page()
+    text = (
+        "Jordan Taylor\n"
+        "jordan.taylor@university.edu | (555) 234-5678\n\n"
+        "EDUCATION\n"
+        "B.S. in Computer Science, State Technical Institute, GPA: 3.9 / 4.0\n\n"
+        "TECHNICAL SKILLS\n"
+        "Python, FastAPI, PostgreSQL, Docker, Git, REST APIs, SQL, React\n\n"
+        "PROJECTS\n"
+        "CareerX Intelligence Service\n"
+        "Built REST APIs with FastAPI, PostgreSQL, and JWT authentication handling 10k reqs/day.\n"
+    )
+    page.insert_text((50, 72), text, fontsize=11)
+    pdf_bytes = doc.tobytes()
+    doc.close()
+    return pdf_bytes
+
+
+def run_e2e():
+    print("============================================================")
+    print("Starting Phase 7 Live HTTP End-to-End Integration Test")
+    print("============================================================")
+
+    if os.path.exists(E2E_DB_PATH):
+        os.remove(E2E_DB_PATH)
+
+    env = os.environ.copy()
+    env["DATABASE_URL"] = "sqlite:///./test_e2e_live.db"
+    env["ENVIRONMENT"] = "testing"
+    env["AI_API_KEY"] = ""
+    env["CORS_ORIGINS"] = "http://localhost:5173,https://careerx-ai.vercel.app"
+    env["CORS_ORIGIN_REGEX"] = r"https://.*\.vercel\.app"
+
+    port = 8099
+    base_url = f"http://127.0.0.1:{port}"
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=BACKEND_DIR,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+    try:
+        # 1. Wait for server health
+        ready = False
+        with httpx.Client(timeout=10.0) as client:
+            for _ in range(30):
+                try:
+                    r = client.get(f"{base_url}/api/health")
+                    if r.status_code == 200:
+                        health = r.json()
+                        assert health["status"] == "online"
+                        assert health["database"] == "connected"
+                        ready = True
+                        break
+                except Exception:
+                    time.sleep(0.4)
+
+            if not ready:
+                proc.terminate()
+                out, _ = proc.communicate(timeout=5)
+                raise AssertionError(f"Live FastAPI server failed to become healthy within timeout. Server output:\n{out}")
+            print("PASS: Live server /api/health & DB check")
+
+            # 2. CORS preflight check (local + Vercel preview regex)
+            for origin in ["http://localhost:5173", "https://careerx-preview-123.vercel.app"]:
+                cors_res = client.options(
+                    f"{base_url}/api/auth/login",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "Authorization,Content-Type",
+                    },
+                )
+                assert cors_res.status_code == 200
+                assert cors_res.headers.get("access-control-allow-origin") == origin
+            print("PASS: CORS headers for localhost & Vercel regex origins")
+
+            # 3. Registration & Login
+            reg_res = client.post(
+                f"{base_url}/api/auth/register",
+                json={
+                    "full_name": "Jordan Taylor",
+                    "email": "jordan.e2e@university.edu",
+                    "password": "InitialPassword123!",
+                    "university": "State Technical Institute",
+                    "major": "Computer Science",
+                    "graduation_year": 2026,
+                },
+            )
+            assert reg_res.status_code == 201, reg_res.text
+
+            login_res = client.post(
+                f"{base_url}/api/auth/login",
+                json={"email": "jordan.e2e@university.edu", "password": "InitialPassword123!"},
+            )
+            assert login_res.status_code == 200, login_res.text
+            token = login_res.json()["access_token"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            # 4. Profile & Change Password
+            me_res = client.get(f"{base_url}/api/auth/me", headers=headers)
+            assert me_res.status_code == 200
+            assert me_res.json()["email"] == "jordan.e2e@university.edu"
+
+            pwd_res = client.post(
+                f"{base_url}/api/auth/change-password",
+                json={
+                    "current_password": "InitialPassword123!",
+                    "new_password": "UpdatedPassword456!",
+                },
+                headers=headers,
+            )
+            assert pwd_res.status_code == 200, pwd_res.text
+
+            relogin = client.post(
+                f"{base_url}/api/auth/login",
+                json={"email": "jordan.e2e@university.edu", "password": "UpdatedPassword456!"},
+            )
+            assert relogin.status_code == 200
+            print("PASS: Live Auth registration, JWT login, profile, and password change")
+
+            # 5. Resume Upload (PyMuPDF over HTTP multipart)
+            pdf_bytes = _generate_pdf_bytes()
+            upload_res = client.post(
+                f"{base_url}/api/resume/upload",
+                files={"file": ("jordan_resume.pdf", pdf_bytes, "application/pdf")},
+                headers=headers,
+            )
+            assert upload_res.status_code == 201, upload_res.text
+            resume_id = upload_res.json()["id"]
+            assert "Python" in upload_res.json()["extracted_text"]
+
+            hist_res = client.get(f"{base_url}/api/resume/history", headers=headers)
+            assert hist_res.status_code == 200 and len(hist_res.json()) == 1
+            assert hist_res.json()[0]["id"] == resume_id
+            print("PASS: Live Resume PDF upload via PyMuPDF & history persistence")
+
+            # 6. Skill Gaps & Manual Skill Addition
+            gaps_res = client.get(f"{base_url}/api/skills/gaps", headers=headers)
+            assert gaps_res.status_code == 200
+            assert len(gaps_res.json()["ranked_careers"]) == 7
+
+            add_skill_res = client.post(
+                f"{base_url}/api/skills/my-skills",
+                json={"name": "Redis", "category": "Backend", "proficiency": "Intermediate"},
+                headers=headers,
+            )
+            assert add_skill_res.status_code == 201
+            print("PASS: Live Skill Gap diagnostics & skill profile sync")
+
+            # 7. Career & Course Recommendations
+            career_res = client.get(f"{base_url}/api/career/recommendations", headers=headers)
+            assert career_res.status_code == 200
+            assert len(career_res.json()["recommendations"]) == 7
+
+            course_res = client.get(f"{base_url}/api/courses/recommendations", headers=headers)
+            assert course_res.status_code == 200
+            courses = course_res.json()["courses"]
+            assert len(courses) >= 15
+
+            course_patch = client.patch(
+                f"{base_url}/api/courses/recommendations/{courses[0]['id']}/status",
+                json={"status": "Completed"},
+                headers=headers,
+            )
+            assert course_patch.status_code == 200
+            assert course_patch.json()["status"] == "Completed"
+            print("PASS: Live Career & Course recommendations with DB status persistence")
+
+            # 8. Interview Prep & Readiness Audit
+            q_res = client.get(f"{base_url}/api/interview/questions", headers=headers)
+            assert q_res.status_code == 200
+            q_id = q_res.json()["questions"][0]["id"]
+
+            eval_res = client.post(
+                f"{base_url}/api/interview/evaluate",
+                json={
+                    "question_id": q_id,
+                    "answer": "Async handlers yield on I/O in FastAPI's event loop, whereas sync routes use a threadpool.",
+                },
+                headers=headers,
+            )
+            assert eval_res.status_code == 200
+            assert eval_res.json()["numeric_score"] >= 5.0
+
+            readiness_res = client.post(f"{base_url}/api/career/readiness/recalculate", headers=headers)
+            assert readiness_res.status_code == 200
+            assert readiness_res.json()["overall_score"] > 50.0
+            print("PASS: Live Interview evaluation & Readiness audit")
+
+            # 9. Progress Tracking & Dashboard Overview
+            prog_add = client.post(
+                f"{base_url}/api/progress",
+                json={"skill_name": "Celery Workers", "category": "Backend", "status": "Completed", "hours_spent": 3.5},
+                headers=headers,
+            )
+            assert prog_add.status_code == 201
+            prog_id = prog_add.json()["id"]
+
+            prog_get = client.get(f"{base_url}/api/progress", headers=headers)
+            assert prog_get.status_code == 200
+            assert prog_get.json()["weekly_hours"] == 3.5
+
+            dash_res = client.get(f"{base_url}/api/dashboard/overview", headers=headers)
+            assert dash_res.status_code == 200
+            dash = dash_res.json()
+            assert dash["resume_status"]["has_resume"] is True
+            assert dash["resume_status"]["latest_filename"] == "jordan_resume.pdf"
+            assert dash["total_skills_identified"] >= 8
+            assert len(dash["recommended_roles"]) == 4
+            assert len(dash["recent_activities"]) >= 3
+
+            prog_del = client.delete(f"{base_url}/api/progress/{prog_id}", headers=headers)
+            assert prog_del.status_code == 200
+            print("PASS: Live Progress tracker & Dashboard overview aggregation")
+
+        print("============================================================")
+        print(">>> ALL PHASE 7 LIVE HTTP E2E TESTS PASSED 100%! <<<")
+        print("============================================================")
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        if os.path.exists(E2E_DB_PATH):
+            try:
+                os.remove(E2E_DB_PATH)
+            except OSError:
+                pass
+
+
+if __name__ == "__main__":
+    run_e2e()

@@ -1,0 +1,248 @@
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+from typing import List, Dict, Any, Optional
+import logging
+
+from app.database import get_db
+from app.config import settings
+from app.models.user import User
+from app.models.resume import Resume
+from app.models.skill import Skill
+from app.utils.dependencies import get_current_user
+from app.services.resume_parser import resume_parser
+from app.services.ai_service import ai_service
+from app.schemas.resume import ResumeResponse, ResumeHistoryItem
+from app.schemas.ai import ResumeAIAnalysisResponse
+
+logger = logging.getLogger("careerx.resume")
+router = APIRouter(prefix="/resume", tags=["Resume Analyzer"])
+
+def _sync_skills_to_user(db: Session, user_id: int, technical_skills: List[str], soft_skills: Optional[List[str]] = None):
+    """Synchronize extracted technical and soft skills into candidate's skill profile."""
+    existing_skills = {
+        s.name.lower() for s in db.query(Skill).filter(Skill.user_id == user_id).all()
+    }
+    for skill_name in technical_skills:
+        clean = skill_name.strip()
+        if clean and clean.lower() not in existing_skills:
+            new_skill = Skill(
+                user_id=user_id,
+                name=clean,
+                category="Technical",
+                proficiency="Extracted from Resume",
+                is_verified=True
+            )
+            db.add(new_skill)
+            existing_skills.add(clean.lower())
+
+    if soft_skills:
+        for skill_name in soft_skills:
+            clean = skill_name.strip()
+            if clean and clean.lower() not in existing_skills:
+                new_skill = Skill(
+                    user_id=user_id,
+                    name=clean,
+                    category="Soft Skill",
+                    proficiency="Extracted from Resume",
+                    is_verified=True
+                )
+                db.add(new_skill)
+                existing_skills.add(clean.lower())
+    db.commit()
+
+@router.post(
+    "/upload",
+    response_model=ResumeResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload PDF resume, extract text via PyMuPDF, and optionally run AI analysis"
+)
+def upload_resume(
+    file: UploadFile = File(...),
+    trigger_ai: bool = Query(False, description="Whether to automatically run LLM AI analysis upon upload"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Upload and parse student PDF resume.
+    - Validates PDF MIME type and .pdf file extension.
+    - Enforces 5MB size limit.
+    - Extracts raw text stream locally using PyMuPDF (fitz).
+    - If trigger_ai is True and AI_API_KEY is configured, performs real LLM analysis.
+    - Otherwise performs local heuristic structural parsing.
+    - Persists Resume record in the database.
+    - Syncs identified skills into the candidate's skills database profile.
+    """
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid file format. Only PDF files are supported."
+        )
+
+    try:
+        content = file.file.read() if hasattr(file, "file") else file.read()
+    except Exception:
+        content = b""
+    file_size = len(content)
+
+    if file_size > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File size exceeds the 5MB maximum limit."
+        )
+
+    # Extract raw text stream via PyMuPDF service
+    raw_text = resume_parser.extract_text_from_pdf_bytes(content, filename=file.filename)
+
+    structured_data: Dict[str, Any] = {}
+    readiness_score = 70.0
+
+    # If trigger_ai is explicitly requested and key exists, run LLM
+    if trigger_ai and settings.AI_API_KEY.strip():
+        try:
+            ai_result = ai_service.analyze_resume_text(raw_text, filename=file.filename)
+            structured_data = ai_result.model_dump()
+            readiness_score = ai_result.explainable_score.overall_score
+        except Exception as exc:
+            logger.warning(f"AI analysis failed during upload, falling back to local parsing: {exc}")
+            structured_data = resume_parser.parse_sections(raw_text)
+            readiness_score = structured_data.get("readiness_score", 70.0)
+    else:
+        # Perform standard local PyMuPDF heuristic parsing
+        structured_data = resume_parser.parse_sections(raw_text)
+        readiness_score = structured_data.get("readiness_score", 70.0)
+
+    # Instantiate Resume database model
+    new_resume = Resume(
+        user_id=current_user.id,
+        filename=file.filename,
+        file_size=file_size,
+        extracted_text=raw_text,
+        structured_analysis=structured_data,
+        readiness_score=readiness_score
+    )
+
+    db.add(new_resume)
+    db.commit()
+    db.refresh(new_resume)
+
+    # Sync extracted skills into candidate's skills table
+    tech_skills = structured_data.get("technical_skills", [])
+    soft_skills = structured_data.get("soft_skills", [])
+    _sync_skills_to_user(db, current_user.id, tech_skills, soft_skills)
+
+    logger.info(f"Resume {new_resume.id} successfully parsed and stored for user {current_user.id}")
+    return new_resume
+
+@router.post(
+    "/{resume_id}/analyze",
+    response_model=ResumeResponse,
+    summary="Trigger genuine LLM AI deep diagnostic analysis on an uploaded resume"
+)
+def analyze_resume_with_ai(
+    resume_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Perform deep LLM AI analysis on an existing uploaded resume.
+    - Validates resume ownership.
+    - Analyzes extracted PDF text with genuine LLM (Gemini or OpenAI).
+    - Generates explainable score, strengths, weaknesses, and actionable recommendations.
+    - Updates database record with structured AI data.
+    - Synchronizes newly identified technical & soft skills into candidate profile.
+    """
+    resume = (
+        db.query(Resume)
+        .filter(Resume.id == resume_id, Resume.user_id == current_user.id)
+        .first()
+    )
+
+    if not resume:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Resume with ID {resume_id} not found."
+        )
+
+    if not resume.extracted_text or len(resume.extracted_text.strip()) < 30:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Resume has insufficient text for AI evaluation. Please re-upload a readable PDF."
+        )
+
+    # Invoke genuine AI service
+    ai_result = ai_service.analyze_resume_text(resume.extracted_text, filename=resume.filename)
+    analysis_dict = ai_result.model_dump()
+
+    # Update resume record in database
+    resume.structured_analysis = analysis_dict
+    resume.readiness_score = ai_result.explainable_score.overall_score
+
+    db.commit()
+    db.refresh(resume)
+
+    # Sync skills to database
+    _sync_skills_to_user(
+        db,
+        current_user.id,
+        ai_result.technical_skills,
+        ai_result.soft_skills
+    )
+
+    logger.info(f"AI analysis successfully completed and saved for resume {resume_id} (Score: {resume.readiness_score})")
+    return resume
+
+@router.get(
+    "/history",
+    response_model=List[ResumeHistoryItem],
+    summary="List all uploaded resumes for current student"
+)
+def get_resume_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Retrieve history of uploaded and analyzed resumes for the authenticated student."""
+    resumes = (
+        db.query(Resume)
+        .filter(Resume.user_id == current_user.id)
+        .order_by(Resume.created_at.desc())
+        .all()
+    )
+
+    history_items: List[ResumeHistoryItem] = []
+    for r in resumes:
+        analysis = r.structured_analysis or {}
+        skills = analysis.get("technical_skills", [])
+        history_items.append(
+            ResumeHistoryItem(
+                id=r.id,
+                filename=r.filename,
+                file_size=r.file_size,
+                readiness_score=r.readiness_score,
+                skills_count=len(skills),
+                created_at=r.created_at
+            )
+        )
+    return history_items
+
+@router.get(
+    "/{resume_id}",
+    response_model=ResumeResponse,
+    summary="Retrieve specific parsed resume by ID"
+)
+def get_resume_by_id(
+    resume_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Retrieve specific resume analysis record."""
+    resume = (
+        db.query(Resume)
+        .filter(Resume.id == resume_id, Resume.user_id == current_user.id)
+        .first()
+    )
+    if not resume:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Resume with ID {resume_id} was not found."
+        )
+    return resume
