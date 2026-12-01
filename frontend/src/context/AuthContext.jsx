@@ -3,6 +3,27 @@ import api from '../services/api';
 
 const AuthContext = createContext(null);
 
+const extractApiErrorMessage = (err, fallbackMessage) => {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item) => {
+        const field = Array.isArray(item.loc)
+          ? item.loc.filter((part) => part !== 'body').join('.')
+          : '';
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .join(', ');
+  }
+  if (!err?.response) {
+    return `Unable to reach the CareerX API (${api.defaults.baseURL}). Check that the backend server is running and CORS allows this origin.`;
+  }
+  return fallbackMessage;
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('careerx_user');
@@ -64,7 +85,10 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     setLoading(true);
     try {
-      const response = await api.post('/auth/login', { email, password });
+      const response = await api.post('/auth/login', {
+        email: email.trim().toLowerCase(),
+        password,
+      });
       const { access_token, user: userData } = response.data;
       setToken(access_token);
       setUser(userData);
@@ -72,8 +96,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('careerx_user', JSON.stringify(userData));
       return { success: true, user: userData };
     } catch (err) {
-      const detail = err.response?.data?.detail || 'Invalid email or password.';
-      throw new Error(detail);
+      throw new Error(extractApiErrorMessage(err, 'Invalid email or password.'));
     } finally {
       setLoading(false);
     }
@@ -85,15 +108,7 @@ export const AuthProvider = ({ children }) => {
       const response = await api.post('/auth/register', userData);
       return { success: true, user: response.data };
     } catch (err) {
-      let detail = 'Registration failed. Please check your information.';
-      if (err.response?.data?.detail) {
-        if (typeof err.response.data.detail === 'string') {
-          detail = err.response.data.detail;
-        } else if (Array.isArray(err.response.data.detail)) {
-          detail = err.response.data.detail.map((e) => e.msg).join(', ');
-        }
-      }
-      throw new Error(detail);
+      throw new Error(extractApiErrorMessage(err, 'Registration failed. Please check your information.'));
     } finally {
       setLoading(false);
     }
@@ -120,15 +135,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('careerx_user', JSON.stringify(response.data));
       return { success: true, user: response.data };
     } catch (err) {
-      let detail = 'Failed to update profile.';
-      if (err.response?.data?.detail) {
-        if (typeof err.response.data.detail === 'string') {
-          detail = err.response.data.detail;
-        } else if (Array.isArray(err.response.data.detail)) {
-          detail = err.response.data.detail.map((e) => e.msg).join(', ');
-        }
-      }
-      throw new Error(detail);
+      throw new Error(extractApiErrorMessage(err, 'Failed to update profile.'));
     }
   };
 

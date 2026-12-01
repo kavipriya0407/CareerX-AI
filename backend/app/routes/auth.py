@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 import logging
@@ -40,7 +41,13 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
     - Stores student in PostgreSQL database.
     - Returns registered profile (password hash is strictly omitted).
     """
-    # Normalize email to lowercase
+    # Normalize full name & email
+    cleaned_name = req.full_name.strip()
+    if len(cleaned_name) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Full name must be at least 2 characters long."
+        )
     email = req.email.strip().lower()
 
     # Validate password strength
@@ -51,8 +58,8 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
             detail=password_error
         )
 
-    # Check for duplicate email
-    existing_user = db.query(User).filter(User.email == email).first()
+    # Check for duplicate email case-insensitively
+    existing_user = db.query(User).filter(func.lower(User.email) == email).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -64,7 +71,7 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
 
     # Instantiate user model
     new_user = User(
-        full_name=req.full_name.strip(),
+        full_name=cleaned_name,
         email=email,
         hashed_password=hashed_pwd,
         university=req.university.strip() if req.university else None,
@@ -88,6 +95,7 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
             category="welcome",
             link="/profile",
         )
+        db.refresh(new_user)
         logger.info(f"Student successfully registered: id={new_user.id}, email={new_user.email}")
         return new_user
     except IntegrityError:
@@ -117,7 +125,7 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
     - Returns token and student profile.
     """
     email = req.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter(func.lower(User.email) == email).first()
 
     # Generic credential check prevents username enumeration
     if not user or not verify_password(req.password, user.hashed_password):

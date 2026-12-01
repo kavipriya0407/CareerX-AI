@@ -224,6 +224,55 @@ def test_database_persistence_and_argon2():
     db.close()
     print("PASS: test_database_persistence_and_argon2")
 
+def test_registration_normalization_and_cors():
+    import re
+    from pydantic import ValidationError
+    from app.config import Settings
+
+    # 1. Whitespace-padded short name should fail validation cleanly
+    try:
+        UserRegisterRequest(
+            full_name="  A  ",
+            email="short.trimmed@university.edu",
+            password="SecurePassword123!",
+        )
+        assert False, "Padded 1-char full_name must fail validation"
+    except ValidationError:
+        pass
+
+    # 2. Mixed-case duplicate email must raise 409 Conflict
+    db = TestingSessionLocal()
+    try:
+        dup_req = UserRegisterRequest(
+            full_name="Case Dup User",
+            email="  SARAH.CONNOR@UNIVERSITY.EDU  ",
+            password="AnotherPassword123!",
+            university="",
+            graduation_year="",
+        )
+        assert dup_req.email == "sarah.connor@university.edu"
+        assert dup_req.university is None
+        assert dup_req.graduation_year is None
+        try:
+            register(dup_req, db)
+            assert False, "Case-insensitive duplicate email must raise 409"
+        except HTTPException as e:
+            assert e.status_code == 409
+    finally:
+        db.close()
+
+    # 3. Verify development CORS regex matches alternate local ports & rejects untrusted origins
+    dev_settings = Settings(ENVIRONMENT="development", CORS_ORIGIN_REGEX="")
+    pattern = dev_settings.effective_cors_origin_regex
+    assert pattern is not None
+    assert re.match(pattern, "http://localhost:5174")
+    assert re.match(pattern, "http://127.0.0.1:5174")
+    assert re.match(pattern, "http://localhost:4173")
+    assert re.match(pattern, "http://192.168.1.25:5173")
+    assert not re.match(pattern, "https://untrusted.example.com")
+    print("PASS: test_registration_normalization_and_cors")
+
+
 def run_all_tests():
     print("====================================================")
     print("Starting Automated Phase 2 Backend Test Suite")
@@ -243,8 +292,9 @@ def run_all_tests():
         test_current_user_expired_token()
         test_profile_update()
         test_database_persistence_and_argon2()
+        test_registration_normalization_and_cors()
         print("====================================================")
-        print(">>> ALL 13 AUTHENTICATION TESTS PASSED WITH 100% SUCCESS <<<")
+        print(">>> ALL 14 AUTHENTICATION TESTS PASSED WITH 100% SUCCESS <<<")
         print("====================================================")
     finally:
         teardown_test_db()

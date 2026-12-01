@@ -7,7 +7,8 @@ import Card from '../components/Card';
 
 const RegisterPage = () => {
   const navigate = useNavigate();
-  const { register, loading, isAuthenticated } = useAuth();
+  const { register, isAuthenticated } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
@@ -35,8 +36,23 @@ const RegisterPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.full_name || !formData.email || !formData.password || !formData.confirm_password) {
+    const cleanedName = formData.full_name.trim();
+    const cleanedEmail = formData.email.trim().toLowerCase();
+    const cleanedUniversity = formData.university.trim();
+    const cleanedMajor = formData.major.trim();
+
+    if (!cleanedName || !cleanedEmail || !formData.password || !formData.confirm_password) {
       setError('Please fill in all required fields.');
+      return;
+    }
+
+    if (cleanedName.length < 2) {
+      setError('Full name must be at least 2 characters.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -45,19 +61,25 @@ const RegisterPage = () => {
       return;
     }
 
+    if (formData.password.length > 128) {
+      setError('Password must not exceed 128 characters.');
+      return;
+    }
+
     if (formData.password !== formData.confirm_password) {
       setError('Passwords do not match. Please re-enter.');
       return;
     }
 
+    setSubmitting(true);
     try {
       await register({
-        full_name: formData.full_name,
-        email: formData.email,
+        full_name: cleanedName,
+        email: cleanedEmail,
         password: formData.password,
-        university: formData.university || undefined,
-        major: formData.major || undefined,
-        graduation_year: formData.graduation_year ? parseInt(formData.graduation_year) : undefined,
+        university: cleanedUniversity || undefined,
+        major: cleanedMajor || undefined,
+        graduation_year: formData.graduation_year ? parseInt(formData.graduation_year, 10) : undefined,
       });
 
       setSuccess(true);
@@ -66,6 +88,8 @@ const RegisterPage = () => {
       }, 1500);
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -227,7 +251,7 @@ const RegisterPage = () => {
             <Button
               type="submit"
               variant="primary"
-              loading={loading}
+              loading={submitting}
               className="w-full mt-2 py-3"
               icon={ArrowRight}
             >

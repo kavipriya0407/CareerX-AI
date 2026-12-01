@@ -13,7 +13,7 @@ if database_url.startswith("postgres://"):
 
 engine_args = {}
 if "sqlite" in database_url:
-    engine_args["connect_args"] = {"check_same_thread": False}
+    engine_args["connect_args"] = {"check_same_thread": False, "timeout": 15}
 else:
     engine_args["pool_pre_ping"] = True
     engine_args["pool_size"] = 10

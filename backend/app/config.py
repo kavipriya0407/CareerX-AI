@@ -21,7 +21,12 @@ class Settings(BaseSettings):
 
     # CORS & Client configuration
     FRONTEND_URL: str = "http://localhost:5173"
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:5174,http://127.0.0.1:5174,"
+        "http://localhost:4173,http://127.0.0.1:4173,"
+        "http://localhost:3000,http://127.0.0.1:3000"
+    )
     CORS_ORIGIN_REGEX: str = ""
 
     # AI Configuration
@@ -34,9 +39,22 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
-        if self.FRONTEND_URL and self.FRONTEND_URL not in origins:
+        if self.FRONTEND_URL and self.FRONTEND_URL.strip() not in origins:
             origins.append(self.FRONTEND_URL.strip())
         return origins
+
+    @property
+    def effective_cors_origin_regex(self) -> str | None:
+        configured = self.CORS_ORIGIN_REGEX.strip()
+        if configured:
+            return configured
+        if self.ENVIRONMENT.strip().lower() != "production":
+            return (
+                r"^https?://(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|"
+                r"192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|"
+                r"172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$"
+            )
+        return None
 
     class Config:
         env_file = ".env"

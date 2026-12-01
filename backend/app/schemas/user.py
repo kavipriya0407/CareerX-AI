@@ -1,7 +1,21 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import Optional
 
 from app.utils.datetime_utils import ISTDatetime, OptionalISTDatetime
+
+
+def _strip_optional_str(value):
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned or None
+    return value
+
+
+def _normalize_email(value):
+    if isinstance(value, str):
+        return value.strip().lower()
+    return value
+
 
 class UserRegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100, description="Candidate's full name")
@@ -14,9 +28,37 @@ class UserRegisterRequest(BaseModel):
     bio: Optional[str] = Field(None, max_length=1500, description="Student bio / summary")
     permanent_address: Optional[str] = Field(None, max_length=500, description="Student permanent address")
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def _clean_full_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _clean_email(cls, value):
+        return _normalize_email(value)
+
+    @field_validator("university", "major", "github_url", "bio", "permanent_address", mode="before")
+    @classmethod
+    def _clean_optional_fields(cls, value):
+        return _strip_optional_str(value)
+
+    @field_validator("graduation_year", mode="before")
+    @classmethod
+    def _clean_graduation_year(cls, value):
+        if value == "":
+            return None
+        return value
+
+
 class UserLoginRequest(BaseModel):
     email: EmailStr = Field(..., description="Registered email address")
     password: str = Field(..., min_length=1, description="Account password")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _clean_email(cls, value):
+        return _normalize_email(value)
 
 class UserResponse(BaseModel):
     id: int
@@ -47,6 +89,18 @@ class UserUpdateRequest(BaseModel):
     github_url: Optional[str] = Field(None, max_length=300)
     bio: Optional[str] = Field(None, max_length=1500)
     permanent_address: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("full_name", "university", "major", "github_url", "bio", "permanent_address", mode="before")
+    @classmethod
+    def _clean_optional_fields(cls, value):
+        return _strip_optional_str(value)
+
+    @field_validator("graduation_year", mode="before")
+    @classmethod
+    def _clean_graduation_year(cls, value):
+        if value == "":
+            return None
+        return value
 
     model_config = ConfigDict(from_attributes=True)
 
