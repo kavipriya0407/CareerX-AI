@@ -113,6 +113,7 @@ def api_index():
             "/api/auth/register",
             "/api/auth/login",
             "/api/auth/me",
+            "/api/resume/guest-analyze",
             "/api/resume/upload",
             "/api/resume/analyze",
             "/api/resume/history",

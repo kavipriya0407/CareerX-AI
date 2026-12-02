@@ -3,15 +3,17 @@ import sys
 import time
 import subprocess
 import httpx
-import pymupdf as fitz
 
 BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from tests.test_resume import generate_sample_pdf_bytes
+
 E2E_DB_PATH = os.path.join(BACKEND_DIR, "test_e2e_live.db")
 
 
 def _generate_pdf_bytes() -> bytes:
-    doc = fitz.open()
-    page = doc.new_page()
     text = (
         "Jordan Taylor\n"
         "jordan.taylor@university.edu | (555) 234-5678\n\n"
@@ -23,10 +25,7 @@ def _generate_pdf_bytes() -> bytes:
         "CareerX Intelligence Service\n"
         "Built REST APIs with FastAPI, PostgreSQL, and JWT authentication handling 10k reqs/day.\n"
     )
-    page.insert_text((50, 72), text, fontsize=11)
-    pdf_bytes = doc.tobytes()
-    doc.close()
-    return pdf_bytes
+    return generate_sample_pdf_bytes(text)
 
 
 def run_e2e():
@@ -91,6 +90,18 @@ def run_e2e():
                 assert cors_res.status_code == 200
                 assert cors_res.headers.get("access-control-allow-origin") == origin
             print("PASS: CORS headers for localhost & Vercel regex origins")
+
+            # 2b. Guest Mode resume analysis (no auth, no DB persistence)
+            guest_res = client.post(
+                f"{base_url}/api/resume/guest-analyze",
+                files={"file": ("guest_resume.pdf", _generate_pdf_bytes(), "application/pdf")},
+            )
+            assert guest_res.status_code == 200, guest_res.text
+            guest_payload = guest_res.json()
+            assert guest_payload["guest_mode"] is True
+            assert guest_payload["readiness_score"] > 0
+            assert "Python" in guest_payload["technical_skills"]
+            print("PASS: Live Guest Mode /api/resume/guest-analyze without login")
 
             # 3. Registration & Login
             reg_res = client.post(

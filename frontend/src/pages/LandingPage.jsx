@@ -19,6 +19,7 @@ import Navbar from '../components/Navbar';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
 import Card from '../components/Card';
+import GuestSampleSection from '../components/GuestSampleSection';
 
 const LandingPage = () => {
   return (
@@ -161,6 +162,9 @@ const LandingPage = () => {
           </div>
         </div>
       </section>
+
+      {/* Sample Resume Analysis & Guest Mode */}
+      <GuestSampleSection />
 
       {/* Modules Feature Grid */}
       <section id="modules" className="py-20 bg-slate-50">

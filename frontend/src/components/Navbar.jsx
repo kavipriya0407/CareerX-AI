@@ -26,6 +26,7 @@ const Navbar = () => {
           {/* Desktop Nav Links */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
             <a href="#features" className="hover:text-violet-600 transition-colors">Features</a>
+            <a href="#sample-analysis" className="hover:text-violet-600 transition-colors">Guest Analyzer</a>
             <a href="#how-it-works" className="hover:text-violet-600 transition-colors">How It Works</a>
             <a href="#modules" className="hover:text-violet-600 transition-colors">Platform Modules</a>
             <a href="#readiness" className="hover:text-violet-600 transition-colors">Job Readiness</a>
@@ -64,6 +65,13 @@ const Navbar = () => {
             className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
           >
             Features
+          </a>
+          <a
+            href="#sample-analysis"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Guest Analyzer
           </a>
           <a
             href="#how-it-works"

@@ -12,7 +12,7 @@ from app.utils.dependencies import get_current_user
 from app.services.resume_parser import resume_parser
 from app.services.ai_service import ai_service
 from app.services.notification_service import notification_service
-from app.schemas.resume import ResumeResponse, ResumeHistoryItem
+from app.schemas.resume import ResumeResponse, ResumeHistoryItem, GuestResumeAnalysisResponse
 from app.schemas.ai import ResumeAIAnalysisResponse
 
 logger = logging.getLogger("careerx.resume")
@@ -51,6 +51,108 @@ def _sync_skills_to_user(db: Session, user_id: int, technical_skills: List[str],
                 existing_skills.add(clean.lower())
     db.commit()
 
+def _extract_validated_pdf(file: UploadFile) -> tuple[bytes, int, str]:
+    """Validate uploaded PDF filename/size and extract text via PyMuPDF."""
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid file format. Only PDF files are supported."
+        )
+
+    try:
+        content = file.file.read() if hasattr(file, "file") else file.read()
+    except Exception:
+        content = b""
+    file_size = len(content)
+
+    if file_size > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File size exceeds the 5MB maximum limit."
+        )
+
+    raw_text = resume_parser.extract_text_from_pdf_bytes(content, filename=file.filename)
+    return content, file_size, raw_text
+
+
+def _run_resume_pipeline(
+    raw_text: str, filename: str, trigger_ai: bool
+) -> tuple[Dict[str, Any], float, str]:
+    """Run LLM resume diagnostic when enabled/configured, falling back cleanly to local PyMuPDF parsing."""
+    if trigger_ai and ai_service.is_configured():
+        try:
+            ai_result = ai_service.analyze_resume_text(raw_text, filename=filename)
+            return (
+                ai_result.model_dump(),
+                ai_result.explainable_score.overall_score,
+                "ai",
+            )
+        except Exception as exc:
+            logger.warning(f"AI analysis failed during upload, falling back to local parsing: {exc}")
+
+    structured_data = resume_parser.parse_sections(raw_text)
+    readiness_score = structured_data.get("readiness_score", 70.0)
+    return structured_data, readiness_score, "local_parser"
+
+
+@router.post(
+    "/guest-analyze",
+    response_model=GuestResumeAnalysisResponse,
+    summary="Guest Mode basic resume analysis without authentication or persistence"
+)
+def guest_analyze_resume(file: UploadFile = File(...)):
+    """
+    Analyze a single PDF resume for a guest visitor without login or database persistence.
+    Returns basic AI/parser diagnostics and keeps saved history/personalized modules gated behind registration.
+    """
+    _, file_size, raw_text = _extract_validated_pdf(file)
+    structured_data, readiness_score, analysis_source = _run_resume_pipeline(
+        raw_text, filename=file.filename, trigger_ai=True
+    )
+
+    deduped_education = resume_parser.deduplicate_education(structured_data.get("education") or [])
+    explainable = structured_data.get("explainable_score") or {}
+    ai_feedback = structured_data.get("feedback") or structured_data.get("ai_feedback") or {}
+
+    rating_category = explainable.get("rating_category") or ai_feedback.get("overall_rating")
+    if not rating_category:
+        if readiness_score >= 80:
+            rating_category = "Competitive"
+        elif readiness_score >= 60:
+            rating_category = "Developing"
+        else:
+            rating_category = "Needs Work"
+
+    strengths = [s for s in (ai_feedback.get("strengths") or []) if s][:3]
+    improvement_areas = [
+        s
+        for s in (
+            ai_feedback.get("actionable_suggestions")
+            or ai_feedback.get("improvement_areas")
+            or ai_feedback.get("weaknesses")
+            or []
+        )
+        if s
+    ][:3]
+
+    return GuestResumeAnalysisResponse(
+        filename=file.filename or "resume.pdf",
+        file_size=file_size,
+        analysis_source=analysis_source,
+        readiness_score=round(float(readiness_score), 1),
+        rating_category=rating_category,
+        score_rationale=explainable.get("rationale"),
+        technical_skills=list(structured_data.get("technical_skills") or [])[:15],
+        soft_skills=list(structured_data.get("soft_skills") or [])[:8],
+        education=deduped_education,
+        projects_count=len(structured_data.get("projects") or []),
+        experience_count=len(structured_data.get("experience") or []),
+        strengths=strengths,
+        improvement_areas=improvement_areas,
+        guest_mode=True,
+    )
+
+
 @router.post(
     "/upload",
     response_model=ResumeResponse,
@@ -76,44 +178,10 @@ def upload_resume(
     - Persists Resume record in the database.
     - Syncs identified skills into the candidate's skills database profile.
     """
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid file format. Only PDF files are supported."
-        )
-
-    try:
-        content = file.file.read() if hasattr(file, "file") else file.read()
-    except Exception:
-        content = b""
-    file_size = len(content)
-
-    if file_size > 5 * 1024 * 1024:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File size exceeds the 5MB maximum limit."
-        )
-
-    # Extract raw text stream via PyMuPDF service
-    raw_text = resume_parser.extract_text_from_pdf_bytes(content, filename=file.filename)
-
-    structured_data: Dict[str, Any] = {}
-    readiness_score = 70.0
-
-    # If trigger_ai is explicitly requested and key exists, run LLM
-    if trigger_ai and ai_service.is_configured():
-        try:
-            ai_result = ai_service.analyze_resume_text(raw_text, filename=file.filename)
-            structured_data = ai_result.model_dump()
-            readiness_score = ai_result.explainable_score.overall_score
-        except Exception as exc:
-            logger.warning(f"AI analysis failed during upload, falling back to local parsing: {exc}")
-            structured_data = resume_parser.parse_sections(raw_text)
-            readiness_score = structured_data.get("readiness_score", 70.0)
-    else:
-        # Perform standard local PyMuPDF heuristic parsing
-        structured_data = resume_parser.parse_sections(raw_text)
-        readiness_score = structured_data.get("readiness_score", 70.0)
+    _, file_size, raw_text = _extract_validated_pdf(file)
+    structured_data, readiness_score, _ = _run_resume_pipeline(
+        raw_text, filename=file.filename, trigger_ai=bool(trigger_ai)
+    )
 
     # Instantiate Resume database model
     new_resume = Resume(

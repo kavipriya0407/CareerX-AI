@@ -1,4 +1,5 @@
 import re
+import zlib
 import logging
 from typing import Dict, Any, List, Optional
 from fastapi import HTTPException, status
@@ -24,23 +25,61 @@ COMMON_TECH_SKILLS = [
 
 class ResumeParserService:
     @staticmethod
+    def _extract_text_pure_python(pdf_bytes: bytes) -> str:
+        """
+        Pure-Python PDF text-stream fallback when PyMuPDF native DLLs are blocked
+        by OS policies (e.g., Windows Application Control).
+        Supports uncompressed and FlateDecode (zlib) text streams.
+        """
+        if not pdf_bytes.lstrip().startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The uploaded document is corrupted or not a valid PDF file."
+            )
+        if b"/Encrypt" in pdf_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The uploaded PDF is password-protected. Please upload an unprotected file."
+            )
+
+        extracted_chunks: List[str] = []
+        stream_pattern = re.compile(rb"stream\r?\n(.*?)\r?\n?endstream", re.DOTALL)
+        for match in stream_pattern.finditer(pdf_bytes):
+            raw_stream = match.group(1)
+            header_slice = pdf_bytes[max(0, match.start() - 250):match.start()]
+            data = raw_stream
+            if b"/FlateDecode" in header_slice:
+                try:
+                    data = zlib.decompress(raw_stream.strip(b"\r\n"))
+                except Exception:
+                    try:
+                        data = zlib.decompress(raw_stream)
+                    except Exception:
+                        continue
+
+            decoded = data.decode("latin-1", errors="ignore")
+            for lit in re.findall(r"\(((?:\\.|[^\\()])*)\)", decoded):
+                text = (
+                    lit.replace(r"\(", "(")
+                    .replace(r"\)", ")")
+                    .replace(r"\\", "\\")
+                    .replace(r"\n", "\n")
+                    .replace(r"\r", " ")
+                    .replace(r"\t", " ")
+                    .strip()
+                )
+                if text:
+                    extracted_chunks.append(text)
+
+        return "\n".join(extracted_chunks).strip()
+
+    @staticmethod
     def extract_text_from_pdf_bytes(pdf_bytes: bytes, filename: str = "resume.pdf") -> str:
         """
-        Extract raw text stream from PDF bytes using PyMuPDF (fitz).
+        Extract raw text stream from PDF bytes using PyMuPDF (fitz), falling back
+        to pure-Python stream parsing if native PyMuPDF DLLs cannot load.
         Validates for corrupted, password-protected, or scanned/empty documents.
         """
-        try:
-            import pymupdf as fitz
-        except (ImportError, OSError) as exc:
-            try:
-                import fitz
-            except (ImportError, OSError):
-                logger.error(f"PyMuPDF import failed: {exc}")
-                raise HTTPException(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail="PDF extraction engine (PyMuPDF) failed to load in this runtime environment."
-                )
-
         if not pdf_bytes:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -53,39 +92,50 @@ class ResumeParserService:
                 detail="File size exceeds the 5MB limit. Please upload a smaller PDF."
             )
 
+        fitz = None
         try:
-            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        except Exception as e:
-            logger.warning(f"Corrupted or invalid PDF uploaded: {e}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The uploaded document is corrupted or not a valid PDF file."
-            )
+            import pymupdf as fitz  # type: ignore
+        except (ImportError, OSError) as exc:
+            try:
+                import fitz  # type: ignore
+            except (ImportError, OSError):
+                logger.warning(f"PyMuPDF native load failed ({exc}); using pure-Python PDF fallback.")
 
-        if doc.is_encrypted:
+        if fitz is not None:
+            try:
+                doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            except Exception as e:
+                logger.warning(f"Corrupted or invalid PDF uploaded: {e}")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="The uploaded document is corrupted or not a valid PDF file."
+                )
+
+            if doc.is_encrypted:
+                doc.close()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="The uploaded PDF is password-protected. Please upload an unprotected file."
+                )
+
+            if len(doc) == 0:
+                doc.close()
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="The uploaded PDF contains no pages."
+                )
+
+            extracted_text_pages: List[str] = []
+            for page_num in range(len(doc)):
+                page = doc[page_num]
+                text = page.get_text("text")
+                if text:
+                    extracted_text_pages.append(text.strip())
+
             doc.close()
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The uploaded PDF is password-protected. Please upload an unprotected file."
-            )
-
-        if len(doc) == 0:
-            doc.close()
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The uploaded PDF contains no pages."
-            )
-
-        extracted_text_pages: List[str] = []
-        for page_num in range(len(doc)):
-            page = doc[page_num]
-            text = page.get_text("text")
-            if text:
-                extracted_text_pages.append(text.strip())
-
-        doc.close()
-
-        full_text = "\n\n".join(extracted_text_pages).strip()
+            full_text = "\n\n".join(extracted_text_pages).strip()
+        else:
+            full_text = ResumeParserService._extract_text_pure_python(pdf_bytes)
 
         # Check for scanned images or lack of text stream
         if len(full_text) < 40:

@@ -68,3 +68,20 @@ class ResumeHistoryItem(BaseModel):
     created_at: ISTDatetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class GuestResumeAnalysisResponse(BaseModel):
+    filename: str
+    file_size: int
+    analysis_source: str = "ai"
+    readiness_score: float
+    rating_category: str
+    score_rationale: Optional[str] = None
+    technical_skills: List[str] = Field(default_factory=list)
+    soft_skills: List[str] = Field(default_factory=list)
+    education: List[Dict[str, Any]] = Field(default_factory=list)
+    projects_count: int = 0
+    experience_count: int = 0
+    strengths: List[str] = Field(default_factory=list)
+    improvement_areas: List[str] = Field(default_factory=list)
+    guest_mode: bool = True
