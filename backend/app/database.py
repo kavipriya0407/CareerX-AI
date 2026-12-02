@@ -18,6 +18,11 @@ else:
     engine_args["pool_pre_ping"] = True
     engine_args["pool_size"] = 10
     engine_args["max_overflow"] = 20
+    if (
+        any(host in database_url for host in (".render.com", ".neon.tech", ".supabase.co"))
+        and "sslmode=" not in database_url
+    ):
+        engine_args["connect_args"] = {"sslmode": "require"}
 
 engine = create_engine(database_url, **engine_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

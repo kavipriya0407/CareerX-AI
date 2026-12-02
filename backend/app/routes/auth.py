@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 import logging
 
 from app.database import get_db
@@ -59,7 +59,14 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
         )
 
     # Check for duplicate email case-insensitively
-    existing_user = db.query(User).filter(func.lower(User.email) == email).first()
+    try:
+        existing_user = db.query(User).filter(func.lower(User.email) == email).first()
+    except OperationalError as e:
+        logger.error(f"Database unavailable during registration lookup: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection is unavailable. Please verify PostgreSQL DATABASE_URL on the server."
+        )
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -104,6 +111,13 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email address is already registered."
         )
+    except OperationalError as e:
+        db.rollback()
+        logger.error(f"Database unavailable during registration commit: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection is unavailable. Please verify PostgreSQL DATABASE_URL on the server."
+        )
     except Exception as e:
         db.rollback()
         logger.error(f"Error during registration: {e}")
@@ -125,7 +139,14 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
     - Returns token and student profile.
     """
     email = req.email.strip().lower()
-    user = db.query(User).filter(func.lower(User.email) == email).first()
+    try:
+        user = db.query(User).filter(func.lower(User.email) == email).first()
+    except OperationalError as e:
+        logger.error(f"Database unavailable during login: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection is unavailable. Please verify PostgreSQL DATABASE_URL on the server."
+        )
 
     # Generic credential check prevents username enumeration
     if not user or not verify_password(req.password, user.hashed_password):

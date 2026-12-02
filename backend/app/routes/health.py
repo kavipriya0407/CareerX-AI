@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter
 from datetime import datetime, timezone
 from sqlalchemy import text
@@ -6,6 +7,7 @@ from app.database import engine
 from app.services.ai_service import ai_service
 from app.utils.datetime_utils import now_ist
 
+logger = logging.getLogger("careerx.health")
 router = APIRouter(prefix="/health", tags=["Health"])
 
 
@@ -14,17 +16,20 @@ router = APIRouter(prefix="/health", tags=["Health"])
 def health_check():
     """Health check endpoint verifying API, database connectivity, and AI configuration."""
     db_status = "disconnected"
+    db_error = None
     db_engine = "postgresql" if "postgresql" in settings.DATABASE_URL else "sqlite"
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         db_status = "connected"
-    except Exception:
+    except Exception as exc:
         db_status = "unavailable"
+        db_error = type(exc).__name__
+        logger.warning(f"Database health check unavailable: {db_error}")
 
     ai_configured = ai_service.is_configured()
 
-    return {
+    payload = {
         "status": "online",
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
@@ -36,3 +41,6 @@ def health_check():
         "timestamp": now_ist().isoformat(),
         "timestamp_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
+    if db_error:
+        payload["database_error"] = db_error
+    return payload

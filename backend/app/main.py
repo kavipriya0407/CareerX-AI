@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from datetime import datetime
 import logging
+import re
 
 from app.config import settings
 from app.database import init_db
@@ -66,13 +67,28 @@ def direct_health():
     }
 
 
+def _is_allowed_origin(origin: str) -> bool:
+    if not origin:
+        return False
+    if origin in settings.cors_origins_list:
+        return True
+    regex = settings.effective_cors_origin_regex
+    return bool(regex and re.match(regex, origin))
+
+
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception(f"Unhandled server error on {request.method} {request.url.path}: {exc}")
-    return JSONResponse(
+    response = JSONResponse(
         status_code=500,
         content={"detail": "An internal server error occurred. Please try again."},
     )
+    origin = request.headers.get("origin", "")
+    if _is_allowed_origin(origin):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Vary"] = "Origin"
+    return response
 
 # Root index
 @app.get("/")
