@@ -6,7 +6,7 @@ from app.config import settings
 
 logger = logging.getLogger("careerx.database")
 
-database_url = (settings.DATABASE_URL or "").strip()
+database_url = (settings.DATABASE_URL or "").strip().strip('"').strip("'").strip()
 # Render/managed PostgreSQL providers often emit postgres:// URLs; SQLAlchemy 2.0 requires postgresql://
 if database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql://", 1)
