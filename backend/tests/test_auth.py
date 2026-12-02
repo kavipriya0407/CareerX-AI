@@ -269,6 +269,8 @@ def test_registration_normalization_and_cors():
     assert re.match(pattern, "http://127.0.0.1:5174")
     assert re.match(pattern, "http://localhost:4173")
     assert re.match(pattern, "http://192.168.1.25:5173")
+    assert re.match(pattern, "https://careerx-ai-system.vercel.app")
+    assert re.match(pattern, "https://careerx-ai-system-git-main-kavipriya0407.vercel.app")
     assert not re.match(pattern, "https://untrusted.example.com")
     print("PASS: test_registration_normalization_and_cors")
 

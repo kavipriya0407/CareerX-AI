@@ -18,6 +18,9 @@ const extractApiErrorMessage = (err, fallbackMessage) => {
       })
       .join(', ');
   }
+  if (err?.code === 'ECONNABORTED') {
+    return `Request timed out while waiting for the CareerX API (${api.defaults.baseURL}). If the server was waking up from sleep, please try again.`;
+  }
   if (!err?.response) {
     return `Unable to reach the CareerX API (${api.defaults.baseURL}). Check that the backend server is running and CORS allows this origin.`;
   }

@@ -1,3 +1,4 @@
+
 import axios from 'axios';
 
 const rawApiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api')
@@ -10,7 +11,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 60000,
 });
 
 // Request interceptor to attach JWT Authorization header
@@ -31,19 +32,23 @@ api.interceptors.response.use(
   (error) => {
     const requestUrl = error.config?.url || '';
     const isCredentialCheck =
-      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/change-password');
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/change-password');
 
     if (error.response && error.response.status === 401 && !isCredentialCheck) {
-      // Token is expired, invalid, or revoked
       localStorage.removeItem('careerx_token');
       localStorage.removeItem('careerx_user');
 
-      // Only redirect if not already on public/auth pages
       const path = window.location.pathname;
-      if (!path.includes('/login') && !path.includes('/register') && path !== '/') {
+      if (
+        !path.includes('/login') &&
+        !path.includes('/register') &&
+        path !== '/'
+      ) {
         window.location.href = '/login?expired=true';
       }
     }
+
     return Promise.reject(error);
   }
 );

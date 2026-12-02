@@ -25,7 +25,8 @@ class Settings(BaseSettings):
         "http://localhost:5173,http://127.0.0.1:5173,"
         "http://localhost:5174,http://127.0.0.1:5174,"
         "http://localhost:4173,http://127.0.0.1:4173,"
-        "http://localhost:3000,http://127.0.0.1:3000"
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "https://careerx-ai-system.vercel.app"
     )
     CORS_ORIGIN_REGEX: str = ""
 
@@ -50,11 +51,12 @@ class Settings(BaseSettings):
             return configured
         if self.ENVIRONMENT.strip().lower() != "production":
             return (
-                r"^https?://(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|"
+                r"^(https?://(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|"
                 r"192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|"
-                r"172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$"
+                r"172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?|"
+                r"https://careerx-ai-system(-[a-z0-9-]+)?\.vercel\.app)$"
             )
-        return None
+        return r"^https://careerx-ai-system(-[a-z0-9-]+)?\.vercel\.app$"
 
     class Config:
         env_file = ".env"
