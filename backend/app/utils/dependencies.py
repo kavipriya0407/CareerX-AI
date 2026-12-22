@@ -56,11 +56,22 @@ def get_current_user(
     return user
 
 
-def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
-    """Require ADMIN role for protected administrative endpoints."""
-    if (current_user.role or "STUDENT").upper() != "ADMIN":
+def get_current_admin(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Require verified ADMIN role in both DB record and JWT token for administrative endpoints."""
+    if (current_user.role or "STUDENT").strip().upper() != "ADMIN":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Administrator privileges are required to access this resource.",
+            detail="Access denied. Administrator role is required for this portal.",
         )
+    if credentials and credentials.credentials:
+        payload = decode_access_token(credentials.credentials)
+        token_role = (payload.get("role") or "").strip().upper()
+        if token_role != "ADMIN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied. Please sign in through the Admin Portal.",
+            )
     return current_user

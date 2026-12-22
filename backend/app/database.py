@@ -67,13 +67,16 @@ def _seed_defaults():
         from app.utils.security import get_password_hash
         from app.services.college_service import seed_college_directory
 
+        from sqlalchemy import func as sql_func
         admin_email = (settings.ADMIN_EMAIL or "admin@careerx.ai").strip().lower()
-        existing_admin = db.query(User).filter(User.role == "ADMIN").first()
-        if not existing_admin:
-            existing_by_email = db.query(User).filter(User.email == admin_email).first()
-            if existing_by_email:
+        existing_by_email = db.query(User).filter(sql_func.lower(User.email) == admin_email).first()
+        if existing_by_email:
+            if (existing_by_email.role or "STUDENT").strip().upper() != "ADMIN":
                 existing_by_email.role = "ADMIN"
-            else:
+                db.commit()
+        else:
+            existing_admin = db.query(User).filter(User.role == "ADMIN").first()
+            if not existing_admin:
                 db.add(User(
                     full_name=settings.ADMIN_FULL_NAME or "CareerX Administrator",
                     email=admin_email,
@@ -81,7 +84,7 @@ def _seed_defaults():
                     role="ADMIN",
                     is_active=True,
                 ))
-            db.commit()
+                db.commit()
 
         seed_college_directory(db)
     except Exception as e:

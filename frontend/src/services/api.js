@@ -51,6 +51,7 @@ api.interceptors.response.use(
     const requestUrl = error.config?.url || '';
     const isCredentialCheck =
       requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/admin/login') ||
       requestUrl.includes('/auth/change-password');
 
     if (error.response && error.response.status === 401 && !isCredentialCheck) {

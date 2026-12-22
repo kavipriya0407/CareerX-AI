@@ -87,6 +87,19 @@ def test_rbac_admin_dashboard_and_college_directory():
         assert client.get("/api/admin/overview", headers=stu_headers).status_code == 403
         assert client.get("/api/admin/users", headers=stu_headers).status_code == 403
 
+        # 3b. Stale STUDENT-scoped JWT cannot access /api/admin/* even if DB role is ADMIN
+        from app.utils.security import create_access_token
+        admin_db = TestingSessionLocal()
+        try:
+            adm_row = admin_db.query(User).filter(User.email == "admin@testcareerx.ai").first()
+            stale_student_token = create_access_token(subject=adm_row.id, role="STUDENT")
+        finally:
+            admin_db.close()
+        assert client.get(
+            "/api/admin/overview",
+            headers={"Authorization": f"Bearer {stale_student_token}"},
+        ).status_code == 403
+
         # 4. Student with only graduation_year=2026 and no resume gets 0.0 (not 2/100)
         readiness = client.get("/api/career/readiness", headers=stu_headers)
         assert readiness.status_code == 200

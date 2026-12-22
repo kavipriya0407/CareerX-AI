@@ -61,9 +61,16 @@ const AdminLoginPage = () => {
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md px-4">
         <Card className="p-8 bg-white/95 backdrop-blur-md border-white/20 shadow-2xl">
           {error && (
-            <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2.5 text-rose-700 text-xs font-medium">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+            <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2 text-rose-700 text-xs font-medium">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {error.toLowerCase().includes('administrator role') && (
+                <Link to="/login" className="inline-block text-[#5420D6] font-bold hover:underline pl-6">
+                  Use Student Login instead &rarr;
+                </Link>
+              )}
             </div>
           )}
 
