@@ -152,7 +152,7 @@ const ReadinessScorePage = () => {
       </div>
 
       {/* Main Score Hero */}
-      <div className="bg-gradient-to-r from-violet-900 via-navy-950 to-slate-950 rounded-2xl p-8 text-white flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
+      <div className="bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#7C3AED] rounded-2xl p-8 text-white flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl shadow-violet-900/15">
         <div className="space-y-2 text-center md:text-left">
           <Badge variant="violet" size="sm">
             Explainable Audit Model • {data?.top_target_role || 'Target Role Pending'}

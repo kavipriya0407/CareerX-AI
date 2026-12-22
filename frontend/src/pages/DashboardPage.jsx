@@ -14,6 +14,11 @@ import {
   Loader2,
   AlertCircle,
   TrendingUp,
+  MessageSquareText,
+  PenSquare,
+  Play,
+  Trophy,
+  Rocket,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -96,104 +101,92 @@ const DashboardPage = () => {
   }
 
   const readinessScore = Math.round(overview?.readiness_score || 0);
+  const dataCoveragePct = overview?.data_coverage_pct ?? 0;
   const resumeStatus = overview?.resume_status || {};
+  const resumeScore = resumeStatus?.latest_resume_score != null ? Math.round(resumeStatus.latest_resume_score) : null;
   const totalSkills = overview?.total_skills_identified || 0;
   const missingCount = overview?.missing_skills_count || 0;
   const velocityChart = overview?.velocity_chart || [];
   const criteria = overview?.criteria || [];
   const recommendedRoles = overview?.recommended_roles || [];
   const recentActivities = overview?.recent_activities || [];
+  const firstName = user?.full_name ? user.full_name.split(' ')[0] : 'Student';
+  const ringRadius = 56;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringProgress = dataCoveragePct > 0 ? Math.min(100, Math.max(0, readinessScore)) : 0;
+  const ringDashOffset = ringCircumference * (1 - ringProgress / 100);
 
   return (
-    <div className="space-y-8">
-      {/* 1. Welcome & Student Profile Section */}
-      <div className="bg-gradient-to-r from-navy-950 via-navy-900 to-violet-950 rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial-gradient from-violet-600/10 to-transparent pointer-events-none" />
+    <div className="space-y-6">
+      {/* 1. Purple Welcome Banner */}
+      <div className="bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#7C3AED] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-violet-900/15 relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-white/10 to-transparent pointer-events-none" />
+        <div className="absolute -right-8 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-          <div className="flex items-start sm:items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-violet-500 to-indigo-500 flex items-center justify-center font-bold text-2xl text-white shadow-lg shadow-violet-500/25 shrink-0">
-              {user?.full_name ? user.full_name[0] : 'S'}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center font-bold text-xl text-white shadow-lg shrink-0">
+              {user?.full_name ? user.full_name[0].toUpperCase() : 'S'}
             </div>
             <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                  Welcome back, {user?.full_name || 'Student'}!
-                </h2>
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-violet-500/30 text-violet-300 border border-violet-400/30">
-                  {overview?.status_tier || 'Student Member'}
-                </span>
-              </div>
-              <p className="text-sm text-slate-300 mt-1 max-w-xl">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Welcome back, {firstName}! 👋
+              </h2>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
                 {[
                   user?.major,
                   user?.university,
                   user?.graduation_year ? `Class of ${user.graduation_year}` : null,
                 ]
                   .filter(Boolean)
-                  .join(' • ') || 'Complete your academic profile to personalize insights'}
+                  .join(' • ') || "Let's build your dream career together!"}
               </p>
             </div>
           </div>
 
-          {/* Quick Action Buttons */}
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to="/resume-analyzer">
-              <Button variant="primary" size="sm" icon={UploadCloud}>
-                {resumeStatus.has_resume ? 'Upload New Resume' : 'Upload Resume'}
-              </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link to="/career-recommendations">
+              <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-sm text-xs font-semibold text-white transition-colors">
+                <Rocket className="w-3.5 h-3.5 text-violet-200" />
+                Career Growth Journey
+              </span>
             </Link>
-            <Link to="/interview-prep">
-              <Button
-                variant="glass"
-                size="sm"
-                icon={Sparkles}
-              >
-                AI Mock Interview
+            <Link to="/resume-analyzer">
+              <Button variant="glass" size="sm" icon={UploadCloud}>
+                {resumeStatus.has_resume ? 'Upload Resume' : 'Analyze Resume'}
               </Button>
             </Link>
           </div>
         </div>
       </div>
 
-      {/* 2. Core Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {/* 2. Career Statistics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="Career Readiness Score"
-          value={
-            (overview?.data_coverage_pct ?? 0) > 0
-              ? `${readinessScore} / 100`
-              : 'Not Enough Data'
-          }
-          subtitle={overview?.status_tier || 'Audit Score'}
-          badgeText={
-            overview?.percentile != null
-              ? `Top ${Math.max(1, Math.round(100 - overview.percentile))}%`
-              : `${overview?.data_coverage_pct ?? 0}% Coverage`
-          }
-          isPositive={readinessScore >= 60}
-          icon={Award}
+          title="Resume Score"
+          value={resumeScore != null ? `${resumeScore}%` : 'No Resume'}
+          subtitle={resumeStatus.has_resume ? resumeStatus.latest_filename : 'Upload PDF to evaluate'}
+          badgeText={resumeStatus.has_resume ? resumeStatus.analysis_mode : 'Pending'}
+          isPositive={(resumeScore || 0) >= 60}
+          icon={FileText}
           iconColor="text-violet-600"
           iconBg="bg-violet-50"
         />
 
         <StatCard
-          title="Resume Analysis Status"
-          value={resumeStatus.has_resume ? resumeStatus.analysis_mode : 'No Resume'}
-          subtitle={
-            resumeStatus.has_resume
-              ? resumeStatus.latest_filename
-              : 'Upload a PDF to extract skills'
-          }
-          badgeText={resumeStatus.has_resume ? `${resumeStatus.total_resumes} Saved` : 'Pending'}
-          icon={FileText}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
+          title="Readiness Score"
+          value={dataCoveragePct > 0 ? `${readinessScore} / 100` : 'Not Enough Data'}
+          subtitle={overview?.status_tier || 'Audit Score'}
+          badgeText={`${dataCoveragePct}% Coverage`}
+          isPositive={readinessScore >= 60}
+          icon={Trophy}
+          iconColor="text-amber-600"
+          iconBg="bg-amber-50"
         />
 
         <StatCard
-          title="Total Skills Identified"
-          value={`${totalSkills} Skills`}
+          title="Skills Identified"
+          value={`${totalSkills}`}
           subtitle="Synced from resume & profile"
           badgeText={totalSkills > 0 ? 'Verified' : 'Add Skills'}
           isPositive={totalSkills > 0}
@@ -203,25 +196,124 @@ const DashboardPage = () => {
         />
 
         <StatCard
-          title="Missing Skills Count"
-          value={
-            overview?.top_target_role
-              ? `${missingCount} Missing`
-              : totalSkills === 0
-              ? 'No Data'
-              : `${missingCount} Missing`
-          }
-          subtitle={
-            overview?.top_target_role
-              ? `For ${overview.top_target_role}`
-              : 'Upload resume to detect gaps'
-          }
+          title="Skill Gaps"
+          value={overview?.top_target_role ? `${missingCount}` : totalSkills === 0 ? 'No Data' : `${missingCount}`}
+          subtitle={overview?.top_target_role ? `For ${overview.top_target_role}` : 'Upload resume to detect'}
           badgeText={overview?.top_target_role ? 'Actionable' : 'Pending'}
           isPositive={Boolean(overview?.top_target_role) && missingCount <= 3}
           icon={AlertTriangle}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-50"
+          iconColor="text-indigo-600"
+          iconBg="bg-indigo-50"
         />
+      </div>
+
+      {/* 3. Circular Progress Indicator & Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-5 p-6 flex flex-col items-center justify-center text-center">
+          <div className="w-full flex items-center justify-between mb-4">
+            <h3 className="text-base font-bold text-slate-900">Your Progress</h3>
+            <Link to="/readiness-score" className="text-xs font-semibold text-violet-600 hover:underline">
+              Full Audit
+            </Link>
+          </div>
+
+          <div className="relative w-36 h-36 flex items-center justify-center my-1">
+            <svg className="w-36 h-36 -rotate-90" viewBox="0 0 140 140">
+              <defs>
+                <linearGradient id="dashProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#7C3AED" />
+                  <stop offset="100%" stopColor="#2DD4BF" />
+                </linearGradient>
+              </defs>
+              <circle
+                cx="70"
+                cy="70"
+                r={ringRadius}
+                fill="none"
+                stroke="#EDE9FE"
+                strokeWidth="12"
+              />
+              <circle
+                cx="70"
+                cy="70"
+                r={ringRadius}
+                fill="none"
+                stroke="url(#dashProgressGrad)"
+                strokeWidth="12"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringDashOffset}
+                className="transition-all duration-700"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-3xl font-black text-[#14133B]">
+                {dataCoveragePct > 0 ? `${readinessScore}%` : '—'}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-sm font-bold text-slate-900 mt-2">
+            {dataCoveragePct > 0 ? overview?.status_tier || 'On Track!' : 'Not Enough Data'}
+          </p>
+          <p className="text-xs text-slate-500 mt-1 max-w-xs">
+            {dataCoveragePct > 0
+              ? 'Keep going to reach your dream job!'
+              : 'Upload your resume or complete your profile to unlock your live readiness score.'}
+          </p>
+        </Card>
+
+        <Card className="lg:col-span-7 p-6 flex flex-col justify-between">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 mb-4">Quick Actions</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              {[
+                { label: 'Analyze Resume', to: '/resume-analyzer', icon: FileText, bg: 'bg-violet-50 text-violet-700 border-violet-200/80' },
+                { label: 'Get AI Guidance', to: '/assistant', icon: MessageSquareText, bg: 'bg-indigo-50 text-indigo-700 border-indigo-200/80' },
+                { label: 'Build Resume', to: '/resume-builder', icon: PenSquare, bg: 'bg-purple-50 text-purple-700 border-purple-200/80' },
+                { label: 'Practice Interview', to: '/interview-prep', icon: Play, bg: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/80' },
+              ].map((action) => {
+                const ActionIcon = action.icon;
+                return (
+                  <Link
+                    key={action.to}
+                    to={action.to}
+                    className={`group rounded-2xl border p-4 flex flex-col items-center justify-center text-center gap-2.5 transition-all hover:-translate-y-0.5 hover:shadow-md ${action.bg}`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-white shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+                      <ActionIcon className="w-5 h-5" />
+                    </div>
+                    <span className="text-xs font-bold leading-tight text-slate-800">{action.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Motivation Banner */}
+          <div className="mt-5 p-4 rounded-2xl bg-gradient-to-r from-[#5B21B6] via-[#6D28D9] to-[#7C3AED] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <Trophy className="w-5 h-5 text-amber-300" />
+              </div>
+              <div>
+                <p className="text-sm font-bold">
+                  {readinessScore >= 65 ? "You're doing great!" : 'Build your momentum!'}
+                </p>
+                <p className="text-xs text-violet-100">
+                  {overview?.next_priority
+                    ? overview.next_priority.slice(0, 95) + (overview.next_priority.length > 95 ? '...' : '')
+                    : 'Keep up the good work and achieve your goals.'}
+                </p>
+              </div>
+            </div>
+            <Link to="/readiness-score" className="shrink-0">
+              <Button variant="glass" size="sm" icon={ArrowRight} className="bg-white text-violet-700 hover:bg-violet-50 border-white">
+                View Details
+              </Button>
+            </Link>
+          </div>
+        </Card>
       </div>
 
       {/* 3. Skill Development Chart & Readiness Breakdown */}

@@ -22,10 +22,17 @@ const EMPTY_EDUCATION = { degree: '', institution: '', graduation_year: '', gpa:
 const EMPTY_PROJECT = { title: '', technologies: '', description: '' };
 const EMPTY_EXPERIENCE = { role: '', company: '', duration: '', summary: '' };
 
+const TEMPLATE_OPTIONS = [
+  { id: 'modern', name: 'Modern Violet', accentText: 'text-violet-700', accentBorder: 'border-violet-600', previewBar: 'bg-violet-600' },
+  { id: 'classic', name: 'Classic Navy', accentText: 'text-[#14133B]', accentBorder: 'border-[#14133B]', previewBar: 'bg-[#14133B]' },
+  { id: 'minimal', name: 'Clean Minimal', accentText: 'text-slate-900', accentBorder: 'border-slate-900', previewBar: 'bg-slate-700' },
+];
+
 const ResumeBuilderPage = () => {
   const { user } = useAuth();
 
   const [mobileTab, setMobileTab] = useState('edit'); // 'edit' | 'preview'
+  const [selectedTemplate, setSelectedTemplate] = useState('modern');
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [enhancingKey, setEnhancingKey] = useState(null);
@@ -270,44 +277,117 @@ const ResumeBuilderPage = () => {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const activeTpl = TEMPLATE_OPTIONS.find((t) => t.id === selectedTemplate) || TEMPLATE_OPTIONS[0];
+  const sectionChecklist = [
+    { label: 'Personal Info', done: Boolean(form.full_name.trim() && form.email.trim()) },
+    { label: 'Education', done: form.education.some((e) => e.degree || e.institution) },
+    { label: 'Skills', done: techList.length > 0 || softList.length > 0 },
+    { label: 'Projects', done: form.projects.some((p) => p.title || p.description) },
+    { label: 'Experience', done: form.experience.some((e) => e.role || e.company) },
+    { label: 'Certifications', done: certList.length > 0 },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              ATS-Friendly AI Resume Builder
-            </h2>
-            <Badge variant="violet" size="sm">Live Preview &amp; PDF</Badge>
+      {/* Purple Hero Banner */}
+      <div className="bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#7C3AED] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-violet-900/15 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <FileText className="w-7 h-7 text-violet-100" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Create Your Professional Resume
+              </h2>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
+                Build an ATS-friendly resume with Gemini AI enhancement, template previews, and instant PDF download.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Build a single-column ATS resume from your real profile, polish bullets with Gemini AI, and download as a text-selectable PDF.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            loading={importing}
-            onClick={() => importFromProfileAndResume(false)}
-            icon={RefreshCw}
-          >
-            Sync My Data
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            loading={exporting}
-            onClick={handleDownloadPdf}
-            icon={Download}
-          >
-            Download ATS PDF
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              loading={importing}
+              onClick={() => importFromProfileAndResume(false)}
+              icon={RefreshCw}
+            >
+              Sync My Data
+            </Button>
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              loading={exporting}
+              onClick={handleDownloadPdf}
+              icon={Download}
+              className="bg-white text-violet-700 hover:bg-violet-50 border-white"
+            >
+              Download PDF
+            </Button>
+          </div>
         </div>
+      </div>
+
+      {/* Checklist & Template Selector Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Card className="lg:col-span-5 p-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+            Add Your Details
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {sectionChecklist.map((sec) => (
+              <div
+                key={sec.label}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold ${
+                  sec.done
+                    ? 'bg-violet-50 border-violet-200 text-violet-900'
+                    : 'bg-slate-50 border-slate-200 text-slate-500'
+                }`}
+              >
+                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${sec.done ? 'text-violet-600' : 'text-slate-300'}`} />
+                <span className="truncate">{sec.label}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-7 p-5">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Choose Template
+            </p>
+            <span className="text-[11px] font-semibold text-violet-600">ATS-Friendly Layouts</span>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {TEMPLATE_OPTIONS.map((tpl) => {
+              const active = tpl.id === selectedTemplate;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => setSelectedTemplate(tpl.id)}
+                  className={`p-3 rounded-xl border-2 text-left transition-all ${
+                    active
+                      ? 'border-violet-600 bg-violet-50/70 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-violet-300'
+                  }`}
+                >
+                  <div className="space-y-1.5 mb-2">
+                    <div className={`h-2 w-10 rounded-full ${tpl.previewBar}`} />
+                    <div className="h-1.5 w-full rounded bg-slate-200" />
+                    <div className="h-1.5 w-4/5 rounded bg-slate-200" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-900">{tpl.name}</p>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
       </div>
 
       {/* Mobile Edit / Preview Switcher */}
@@ -702,12 +782,12 @@ const ResumeBuilderPage = () => {
             </div>
 
             {/* Header */}
-            <div className="border-b border-slate-900 pb-3">
+            <div className={`border-b-2 ${activeTpl.accentBorder} pb-3`}>
               <h1 className="text-xl font-extrabold tracking-tight text-slate-950">
                 {form.full_name || 'Your Full Name'}
               </h1>
               {form.target_role && (
-                <p className="text-xs font-semibold text-slate-700 mt-0.5">{form.target_role}</p>
+                <p className={`text-xs font-semibold mt-0.5 ${activeTpl.accentText}`}>{form.target_role}</p>
               )}
               <p className="text-[11px] text-slate-600 mt-1 break-words">
                 {[form.email, form.phone, form.location, form.github_url, form.linkedin_url]

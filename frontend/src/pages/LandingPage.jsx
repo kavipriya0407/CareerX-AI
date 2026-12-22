@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   Sparkles,
   ArrowRight,
-  CheckCircle2,
   FileText,
   Target,
   Compass,
@@ -12,154 +11,96 @@ import {
   Zap,
   TrendingUp,
   Shield,
-  Layers,
-  ChevronRight
+  ChevronRight,
+  PlayCircle,
+  Rocket,
+  ShieldCheck,
+  MessageSquareText,
+  PenSquare
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import Button from '../components/Button';
-import Badge from '../components/Badge';
 import Card from '../components/Card';
+import HeroIllustration from '../components/HeroIllustration';
 import GuestSampleSection from '../components/GuestSampleSection';
 
 const LandingPage = () => {
   return (
-    <div className="min-h-screen bg-white text-slate-900 selection:bg-violet-500 selection:text-white">
+    <div id="top" className="min-h-screen bg-[#F7F6FC] text-slate-900 selection:bg-violet-500 selection:text-white">
       {/* Navigation */}
       <Navbar />
 
-      {/* Hero Section */}
-      <section className="relative pt-12 pb-20 sm:pt-20 sm:pb-28 overflow-hidden bg-gradient-to-b from-slate-50 via-white to-slate-50 border-b border-slate-100">
+      {/* Hero Section — Purple/Lavender Gradient Split */}
+      <section className="relative pt-10 pb-16 sm:pt-14 sm:pb-24 overflow-hidden bg-gradient-to-br from-[#F5F3FF] via-[#FFFFFF] to-[#EDE9FE]/70 border-b border-violet-100">
         {/* Background glow orbs */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-violet-400/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 right-10 w-[300px] h-[300px] bg-indigo-400/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -top-16 -left-16 w-[420px] h-[420px] bg-violet-300/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-1/4 right-0 w-[480px] h-[420px] bg-indigo-400/15 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="text-center max-w-3xl mx-auto">
-            {/* Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-50 border border-violet-200 text-violet-700 text-xs sm:text-sm font-medium mb-6">
-              <Sparkles className="w-4 h-4 text-violet-600" />
-              <span>Next-Generation Career Intelligence for Students</span>
-              <span className="bg-violet-600 text-white text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-full">v1.0</span>
-            </div>
-
-            {/* Main Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-950 leading-[1.15]">
-              Bridge the gap between <br className="hidden sm:inline" />
-              <span className="bg-gradient-to-r from-violet-600 via-indigo-600 to-navy-700 bg-clip-text text-transparent">
-                College and Your Dream Career
-              </span>
-            </h1>
-
-            {/* Subtitle */}
-            <p className="mt-6 text-lg sm:text-xl text-slate-600 leading-relaxed max-w-2xl mx-auto">
-              Transform your resume into a personalized career roadmap. Get AI-driven skill gap detection, match analytics, verifiable course recommendations, and role-specific mock interviews.
-            </p>
-
-            {/* CTA Group */}
-            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link to="/resume-analyzer" className="w-full sm:w-auto">
-                <Button size="lg" className="w-full sm:w-auto shadow-lg shadow-violet-200 text-base" icon={Sparkles}>
-                  Analyze Resume Free
-                </Button>
-              </Link>
-              <Link to="/dashboard" className="w-full sm:w-auto">
-                <Button variant="outline" size="lg" className="w-full sm:w-auto text-base" icon={ArrowRight}>
-                  Explore Live Demo
-                </Button>
-              </Link>
-            </div>
-
-            {/* Trust Points */}
-            <div id="features" className="mt-10 flex flex-wrap items-center justify-center gap-6 text-xs sm:text-sm font-medium text-slate-500">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>PyMuPDF Text Extraction</span>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Copy & CTAs */}
+            <div className="lg:col-span-6 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-violet-200 text-violet-700 text-xs font-semibold shadow-sm mb-6">
+                <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                <span>AI-Powered Student Career Platform</span>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>LLM Structured Diagnostics</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Explainable Readiness Scoring</span>
-              </div>
-            </div>
-          </div>
 
-          {/* Interactive Preview Showcase Card */}
-          <div id="readiness" className="mt-14 max-w-5xl mx-auto">
-            <div className="relative rounded-2xl p-2 bg-gradient-to-b from-slate-200/60 to-slate-100/30 border border-slate-200/80 shadow-2xl">
-              <div className="rounded-xl overflow-hidden bg-white border border-slate-100 p-6 sm:p-8">
-                {/* Top preview bar */}
-                <div className="flex items-center justify-between pb-6 border-b border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 rounded-full bg-rose-400" />
-                    <div className="w-3 h-3 rounded-full bg-amber-400" />
-                    <div className="w-3 h-3 rounded-full bg-emerald-400" />
-                    <span className="text-xs font-mono text-slate-400 ml-2">careerx-intelligence-engine // diagnostic-preview</span>
+              <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-black tracking-tight text-[#14133B] leading-[1.12]">
+                Build Your <br />
+                Dream Career with <br />
+                <span className="bg-gradient-to-r from-[#7C3AED] via-[#6D28D9] to-[#4F46E5] bg-clip-text text-transparent">
+                  CareerX AI
+                </span>
+              </h1>
+
+              <p className="mt-4 text-lg sm:text-xl font-extrabold text-[#1E1B4B] tracking-tight">
+                Analyze. Improve. Grow.
+              </p>
+
+              <p className="mt-3 text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                Your all-in-one AI-powered platform for resume analysis, career guidance, and personalized skill development.
+              </p>
+
+              {/* CTA Group */}
+              <div className="mt-8 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
+                <Link to="/register" className="w-full sm:w-auto">
+                  <Button size="lg" className="w-full sm:w-auto px-7 rounded-2xl shadow-lg shadow-violet-500/25 text-base" icon={ArrowRight}>
+                    Start Free Now
+                  </Button>
+                </Link>
+                <a href="#sample-analysis" className="w-full sm:w-auto">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto px-7 rounded-2xl bg-white/90 text-base" icon={PlayCircle}>
+                    Learn More
+                  </Button>
+                </a>
+              </div>
+
+              {/* Feature Highlights Row */}
+              <div id="features" className="mt-10 pt-6 border-t border-violet-200/60 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs sm:text-sm font-semibold text-slate-700">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+                    <Zap className="w-4 h-4" />
                   </div>
-                  <Badge variant="violet">Live Readiness Analysis</Badge>
+                  <span>AI Powered by Gemini</span>
                 </div>
-
-                {/* Dashboard Snapshot Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-                  {/* Readiness Score Card */}
-                  <div className="p-5 rounded-xl bg-gradient-to-br from-violet-900 to-navy-950 text-white flex flex-col justify-between">
-                    <div>
-                      <span className="text-xs font-semibold text-violet-300 uppercase tracking-wider">Explainable Readiness</span>
-                      <div className="mt-3 flex items-baseline gap-2">
-                        <span className="text-4xl font-black">78</span>
-                        <span className="text-violet-300 text-sm">/ 100</span>
-                      </div>
-                      <p className="text-xs text-slate-300 mt-2">
-                        Calculated dynamically from your uploaded resume and selected target role
-                      </p>
-                    </div>
-                    <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs">
-                      <span className="text-emerald-400 font-semibold">Live Diagnostic</span>
-                      <span className="text-slate-400">Sample View</span>
-                    </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+                    <ShieldCheck className="w-4 h-4" />
                   </div>
-
-                  {/* Skills Snapshot */}
-                  <div className="p-5 rounded-xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Detected Skills</span>
-                        <span className="text-xs font-bold text-violet-600">8 Validated</span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {['Python', 'FastAPI', 'PyTorch', 'SQL', 'Git', 'Docker'].map((sk) => (
-                          <span key={sk} className="text-xs px-2 py-1 rounded-md bg-white border border-slate-200 text-slate-700 font-medium">
-                            {sk}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Gap Detection:</span>
-                      <span className="text-violet-600 font-semibold">Role-Specific Gaps</span>
-                    </div>
+                  <span>Secure &amp; Private</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+                    <Rocket className="w-4 h-4" />
                   </div>
-
-                  {/* AI Interview Simulation */}
-                  <div className="p-5 rounded-xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Mock Interview Engine</span>
-                        <Badge variant="success">Feedback Ready</Badge>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-2 font-medium italic">
-                        "Can you explain gradient descent and why learning rate decay improves convergence?"
-                      </p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-500">
-                      <span>Evaluation: <strong>8.5/10</strong></span>
-                      <span className="text-violet-600 font-medium">Technical Deep Dive</span>
-                    </div>
-                  </div>
+                  <span>Built for Students</span>
                 </div>
               </div>
+            </div>
+
+            {/* Right Student Illustration */}
+            <div className="lg:col-span-6">
+              <HeroIllustration />
             </div>
           </div>
         </div>
@@ -169,7 +110,7 @@ const LandingPage = () => {
       <GuestSampleSection />
 
       {/* Modules Feature Grid */}
-      <section id="modules" className="py-20 bg-slate-50">
+      <section id="modules" className="py-20 bg-[#F7F6FC]">
         <div id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <h2 className="text-xs font-bold uppercase tracking-widest text-violet-600">Complete AI Suite</h2>
@@ -233,11 +174,18 @@ const LandingPage = () => {
                 tag: "Module 8"
               },
               {
-                icon: Shield,
-                title: "Secure Architecture",
-                desc: "Built with FastAPI, PostgreSQL, JWT authentication, and secure server-side LLM orchestration.",
-                link: "/dashboard",
-                tag: "Core Platform"
+                icon: PenSquare,
+                title: "ATS Resume Builder",
+                desc: "Craft clean single-column ATS resumes with Gemini bullet enhancement, live preview, and instant PDF export.",
+                link: "/resume-builder",
+                tag: "ATS Builder"
+              },
+              {
+                icon: MessageSquareText,
+                title: "AI Career Assistant",
+                desc: "Ask Gemini coding, SQL, Java, Python, resume, and campus placement questions with beginner-friendly explanations.",
+                link: "/assistant",
+                tag: "Gemini Chat"
               }
             ].map((module, idx) => {
               const Icon = module.icon;
@@ -271,16 +219,16 @@ const LandingPage = () => {
       </section>
 
       {/* Footer */}
-      <footer className="bg-navy-950 text-white py-12 border-t border-navy-900">
+      <footer className="bg-[#14133B] text-white py-12 border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-violet-600 flex items-center justify-center text-white font-bold">
-                <Sparkles className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#7C3AED] to-[#4F46E5] flex items-center justify-center text-white font-bold">
+                <GraduationCap className="w-5 h-5" />
               </div>
               <div>
                 <span className="font-bold text-lg tracking-tight">CareerX AI</span>
-                <p className="text-xs text-slate-400">Intelligent Career Development Platform</p>
+                <p className="text-xs text-violet-200/70">Dream • Prepare • Achieve</p>
               </div>
             </div>
             <div className="flex items-center gap-6 text-sm text-slate-400">

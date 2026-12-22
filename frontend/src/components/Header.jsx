@@ -1,9 +1,23 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Menu, Bell, Sparkles, Check, CheckCheck, X, Inbox, AlertCircle } from 'lucide-react';
+import { Menu, Bell, Sparkles, Check, CheckCheck, X, Inbox, AlertCircle, Search, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { formatRelativeTime, formatDateTimeIST } from '../utils/dateTime';
+
+const FEATURE_SHORTCUTS = [
+  { label: 'Dashboard', path: '/dashboard' },
+  { label: 'Resume Analyzer', path: '/resume-analyzer' },
+  { label: 'AI Resume Builder', path: '/resume-builder' },
+  { label: 'AI Career Assistant', path: '/assistant' },
+  { label: 'Skill Gap Analysis', path: '/skill-gaps' },
+  { label: 'Career Explorer', path: '/career-recommendations' },
+  { label: 'Learning Roadmap', path: '/course-recommendations' },
+  { label: 'AI Mock Interview', path: '/interview-prep' },
+  { label: 'Career Readiness Score', path: '/readiness-score' },
+  { label: 'Progress Tracker', path: '/progress-tracker' },
+  { label: 'Student Profile', path: '/profile' },
+];
 
 const Header = ({ title, subtitle, onMenuClick }) => {
   const { user, token } = useAuth();
@@ -11,12 +25,19 @@ const Header = ({ title, subtitle, onMenuClick }) => {
   const navigate = useNavigate();
 
   const [panelOpen, setPanelOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [notifError, setNotifError] = useState('');
   const panelRef = useRef(null);
+  const searchRef = useRef(null);
   const activeUserIdRef = useRef(user?.id || null);
+
+  const filteredShortcuts = FEATURE_SHORTCUTS.filter((item) =>
+    item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())
+  );
 
   useEffect(() => {
     activeUserIdRef.current = user?.id || null;
@@ -82,10 +103,14 @@ const Header = ({ title, subtitle, onMenuClick }) => {
       if (panelRef.current && !panelRef.current.contains(event.target)) {
         setPanelOpen(false);
       }
+      if (searchRef.current && !searchRef.current.contains(event.target)) {
+        setSearchOpen(false);
+      }
     };
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
         setPanelOpen(false);
+        setSearchOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -149,37 +174,80 @@ const Header = ({ title, subtitle, onMenuClick }) => {
     <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-4">
       <div className="flex items-center justify-between gap-4">
         {/* Left: Mobile Toggle & Page Title */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onMenuClick}
-            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 lg:hidden focus:outline-none"
+            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-violet-50 lg:hidden focus:outline-none"
             aria-label="Open sidebar"
           >
             <Menu className="w-5 h-5" />
           </button>
 
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          {location.pathname !== '/dashboard' && (
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="hidden sm:inline-flex p-2 rounded-xl text-slate-500 hover:text-violet-700 hover:bg-violet-50 transition-colors"
+              title="Back to Dashboard"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 truncate">
               {title || 'Dashboard'}
             </h1>
             {subtitle && (
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 hidden sm:block">
+              <p className="text-xs text-slate-500 mt-0.5 hidden md:block truncate">
                 {subtitle}
               </p>
             )}
           </div>
         </div>
 
+        {/* Center Feature Search Pill */}
+        <div className="relative hidden md:block w-72 lg:w-80 mx-4" ref={searchRef}>
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-100/90 border border-violet-100 focus-within:bg-white focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-100 transition-all">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchOpen(true);
+              }}
+              placeholder="Search features..."
+              className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            />
+          </div>
+          {searchOpen && (
+            <div className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-violet-100 py-1.5 z-50 max-h-64 overflow-y-auto">
+              {filteredShortcuts.length === 0 ? (
+                <p className="px-4 py-2.5 text-xs text-slate-400">No matching feature</p>
+              ) : (
+                filteredShortcuts.map((item) => (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                      navigate(item.path);
+                    }}
+                    className="w-full text-left px-4 py-2 text-xs font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700 transition-colors"
+                  >
+                    {item.label}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Right Actions */}
-        <div className="flex items-center gap-3">
-          {/* Quick Action Button */}
-          <Link
-            to="/resume-analyzer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-violet-50 text-violet-700 hover:bg-violet-100 transition-colors border border-violet-200"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-            Analyze Resume
-          </Link>
+        <div className="flex items-center gap-2.5 sm:gap-3">
 
           {/* Functional Notifications Bell & Dropdown Panel */}
           <div className="relative" ref={panelRef}>
@@ -326,11 +394,18 @@ const Header = ({ title, subtitle, onMenuClick }) => {
             )}
           </div>
 
-          {/* User Profile Thumbnail */}
-          <Link to="/profile" className="flex items-center gap-2 pl-2 border-l border-slate-200">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-violet-600 to-indigo-600 text-white font-semibold text-sm flex items-center justify-center shadow-sm">
+          {/* User Profile Pill */}
+          <Link
+            to="/profile"
+            className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-violet-50/80 hover:bg-violet-100/80 border border-violet-200/70 transition-colors"
+            title="Student Profile"
+          >
+            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#7C3AED] to-[#4F46E5] text-white font-bold text-xs flex items-center justify-center shadow-sm">
               {user?.full_name ? user.full_name[0].toUpperCase() : 'U'}
             </div>
+            <span className="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[110px] truncate">
+              {user?.full_name ? user.full_name.split(' ')[0] : 'Student'}
+            </span>
           </Link>
         </div>
       </div>

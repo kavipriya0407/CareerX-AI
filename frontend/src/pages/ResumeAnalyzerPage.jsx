@@ -19,8 +19,11 @@ import {
   Zap,
   TrendingUp,
   BrainCircuit,
-  HelpCircle
+  HelpCircle,
+  ArrowRight,
+  Search
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
@@ -39,6 +42,7 @@ const ResumeAnalyzerPage = () => {
   const [historyList, setHistoryList] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [aiStatus, setAiStatus] = useState({ configured: true, provider: 'gemini' });
+  const [targetRole, setTargetRole] = useState('Software Developer');
 
   // Fetch resume upload history and AI provider status on component mount
   useEffect(() => {
@@ -254,30 +258,38 @@ const ResumeAnalyzerPage = () => {
   }, [analysisResult?.education]);
 
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <BrainCircuit className="w-7 h-7 text-violet-600" />
-            AI Resume Analyzer & Diagnostic Engine
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            PyMuPDF PDF text extraction paired with genuine LLM intelligence for skill extraction, explainable scoring, and actionable feedback.
-          </p>
-        </div>
+    <div className="space-y-7">
+      {/* Purple Hero Banner */}
+      <div className="bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#7C3AED] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-violet-900/15 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <FileText className="w-7 h-7 text-violet-100" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Analyze Your Resume
+              </h2>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
+                Get instant insights, skill gaps, and personalized Gemini AI recommendations for your dream role.
+              </p>
+            </div>
+          </div>
 
-        {activeResumeId && (
-          <Button
-            variant="primary"
-            size="md"
-            loading={isAiAnalyzing}
-            onClick={() => handleTriggerAiDiagnostic(activeResumeId)}
-            icon={Sparkles}
-          >
-            {isAiAnalyzing ? 'Analyzing with AI...' : 'Run AI Deep Diagnostic'}
-          </Button>
-        )}
+          {activeResumeId && (
+            <Button
+              variant="glass"
+              size="md"
+              loading={isAiAnalyzing}
+              onClick={() => handleTriggerAiDiagnostic(activeResumeId)}
+              icon={Sparkles}
+              className="bg-white text-violet-700 hover:bg-violet-50 border-white shrink-0"
+            >
+              {isAiAnalyzing ? 'Analyzing with AI...' : 'Run AI Deep Diagnostic'}
+            </Button>
+          )}
+        </div>
       </div>
 
       {!aiStatus.configured && !aiAnalysisError && (
@@ -308,20 +320,20 @@ const ResumeAnalyzerPage = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Upload Dropzone (2 cols on desktop) */}
-        <div className="lg:col-span-2">
-          <Card className="p-8 border-2 border-dashed border-slate-300 hover:border-violet-400 transition-colors bg-white">
-            <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
-              <div className="w-14 h-14 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center mb-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Upload Dropzone (5 cols) */}
+        <div className="lg:col-span-5">
+          <Card className="p-7 h-full border-2 border-dashed border-violet-200 hover:border-violet-400 transition-colors bg-white flex flex-col justify-center">
+            <div className="flex flex-col items-center justify-center text-center">
+              <div className="w-14 h-14 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center mb-4">
                 <UploadCloud className="w-7 h-7" />
               </div>
 
-              <h3 className="text-base font-bold text-slate-900">
-                {selectedFile ? selectedFile.name : 'Choose your PDF Resume'}
+              <h3 className="text-sm font-bold text-slate-900">
+                {selectedFile ? selectedFile.name : 'Drag & drop your resume here or'}
               </h3>
               <p className="text-xs text-slate-500 mt-1 mb-5">
-                Supported format: Text-based PDF up to 5MB. Powered by local PyMuPDF extraction and LLM diagnostic evaluation.
+                (PDF up to 5MB • PyMuPDF + Gemini AI)
               </p>
 
               <input
@@ -332,28 +344,16 @@ const ResumeAnalyzerPage = () => {
                 className="hidden"
               />
 
-              <div className="flex items-center gap-3">
-                <label
-                  htmlFor="resume-file"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition-colors"
-                >
-                  Browse Files
-                </label>
-
-                <Button
-                  variant="primary"
-                  size="sm"
-                  loading={isAnalyzing}
-                  onClick={handleAnalyze}
-                  icon={UploadCloud}
-                >
-                  Upload & Parse PDF
-                </Button>
-              </div>
+              <label
+                htmlFor="resume-file"
+                className="px-5 py-2.5 text-xs font-bold rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] hover:from-[#6D28D9] hover:to-[#4C1D95] text-white cursor-pointer shadow-md shadow-violet-500/20 transition-all"
+              >
+                Choose File
+              </label>
 
               {selectedFile && (
                 <p className="text-xs text-emerald-600 font-medium mt-3 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Ready for upload ({Math.round(selectedFile.size / 1024)} KB)
+                  <CheckCircle2 className="w-4 h-4" /> Ready ({Math.round(selectedFile.size / 1024)} KB)
                 </p>
               )}
 
@@ -367,8 +367,63 @@ const ResumeAnalyzerPage = () => {
           </Card>
         </div>
 
-        {/* Upload History Sidebar (1 col on desktop) */}
-        <div>
+        {/* Target Role & Analyze CTA (4 cols) */}
+        <div className="lg:col-span-4 flex flex-col gap-5">
+          <Card className="p-6 flex-1 flex flex-col justify-between">
+            <div>
+              <label htmlFor="target-role-select" className="block text-sm font-bold text-slate-900 mb-2">
+                Select Target Role
+              </label>
+              <select
+                id="target-role-select"
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-violet-200 bg-slate-50 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-white"
+              >
+                <option value="Software Developer">Software Developer</option>
+                <option value="Python Developer">Python Developer</option>
+                <option value="Java Developer">Java Developer</option>
+                <option value="Data Analyst">Data Analyst</option>
+                <option value="Data Scientist">Data Scientist</option>
+                <option value="Machine Learning Engineer">Machine Learning Engineer</option>
+                <option value="Full Stack Developer">Full Stack Developer</option>
+                <option value="AI Engineer">AI Engineer</option>
+              </select>
+
+              <Button
+                variant="primary"
+                size="lg"
+                loading={isAnalyzing}
+                onClick={handleAnalyze}
+                icon={ArrowRight}
+                className="w-full mt-4 rounded-xl"
+              >
+                Analyze Resume
+              </Button>
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-violet-100">
+              <p className="text-xs font-bold text-slate-900 mb-2">What You&apos;ll Get:</p>
+              <ul className="space-y-1.5 text-xs text-slate-600">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Skill Gap Analysis ({targetRole})</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Role-Specific Recommendations</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Career Growth Tips</span>
+                </li>
+              </ul>
+            </div>
+          </Card>
+        </div>
+
+        {/* Upload History Sidebar (3 cols on desktop) */}
+        <div className="lg:col-span-3">
           <Card className="p-6 h-full flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">

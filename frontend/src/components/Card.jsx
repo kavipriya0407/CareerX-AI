@@ -3,8 +3,8 @@ import React from 'react';
 const Card = ({ children, className = '', hover = false, ...props }) => {
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200/80 shadow-sm transition-all duration-200 ${
-        hover ? 'hover:shadow-card-hover hover:border-slate-300' : ''
+      className={`bg-white/95 backdrop-blur-sm rounded-2xl border border-violet-100/80 shadow-[0_6px_24px_-6px_rgba(91,33,182,0.08)] transition-all duration-200 ${
+        hover ? 'hover:shadow-[0_14px_30px_-8px_rgba(91,33,182,0.14)] hover:border-violet-200 hover:-translate-y-0.5' : ''
       } ${className}`}
       {...props}
     >

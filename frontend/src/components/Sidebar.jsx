@@ -57,29 +57,29 @@ const Sidebar = ({ isOpen, onClose }) => {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-navy-950 text-white flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#14133B] via-[#111033] to-[#0B0A24] text-white flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
-        } border-r border-navy-900 shadow-xl lg:shadow-none`}
+        } border-r border-white/10 shadow-2xl lg:shadow-none`}
       >
         {/* Brand Header */}
-        <div className="h-20 px-6 flex items-center justify-between border-b border-navy-900">
+        <div className="h-20 px-6 flex items-center justify-between border-b border-white/10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-violet-900/30">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#7C3AED] to-[#4F46E5] flex items-center justify-center text-white shadow-lg shadow-violet-600/35">
+              <GraduationCap className="w-5 h-5" />
             </div>
             <div>
               <span className="text-xl font-bold tracking-tight text-white flex items-center gap-1">
-                Career<span className="text-violet-400">X</span>
-                <span className="text-[10px] font-semibold bg-violet-500/20 text-violet-300 px-1.5 py-0.5 rounded border border-violet-500/30">
+                Career<span className="text-violet-300">X</span>
+                <span className="text-[10px] font-semibold bg-violet-500/25 text-violet-200 px-1.5 py-0.5 rounded border border-violet-400/30">
                   AI
                 </span>
               </span>
-              <p className="text-[11px] text-slate-400">Intelligence Platform</p>
+              <p className="text-[11px] text-violet-200/70">Dream • Prepare • Achieve</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-900 lg:hidden"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 lg:hidden"
           >
             <X className="w-5 h-5" />
           </button>
@@ -102,8 +102,8 @@ const Sidebar = ({ isOpen, onClose }) => {
                     className={({ isActive }) =>
                       `group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                         isActive
-                          ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                          : 'text-slate-300 hover:bg-navy-900 hover:text-white'
+                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] text-white shadow-md shadow-violet-600/30'
+                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
                       }`
                     }
                   >
@@ -151,8 +151,8 @@ const Sidebar = ({ isOpen, onClose }) => {
                     className={({ isActive }) =>
                       `group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                         isActive
-                          ? 'bg-violet-600 text-white shadow-sm shadow-violet-600/30'
-                          : 'text-slate-300 hover:bg-navy-900 hover:text-white'
+                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] text-white shadow-md shadow-violet-600/30'
+                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
                       }`
                     }
                   >
@@ -174,17 +174,17 @@ const Sidebar = ({ isOpen, onClose }) => {
         </div>
 
         {/* User Profile & Logout Bottom Bar */}
-        <div className="p-4 border-t border-navy-900 bg-navy-950/80">
-          <div className="flex items-center justify-between p-2 rounded-xl bg-navy-900/60 border border-navy-800/60 mb-2">
+        <div className="p-4 border-t border-white/10 bg-black/15">
+          <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/10 mb-2.5">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-violet-500 to-indigo-600 flex items-center justify-center font-bold text-white text-sm shrink-0">
-                {user?.full_name ? user.full_name[0] : 'S'}
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#8B5CF6] to-[#4F46E5] flex items-center justify-center font-bold text-white text-sm shrink-0">
+                {user?.full_name ? user.full_name[0].toUpperCase() : 'S'}
               </div>
               <div className="overflow-hidden">
                 <p className="text-sm font-medium text-white truncate">
                   {user?.full_name || 'Student User'}
                 </p>
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs text-violet-200/70 truncate">
                   {user?.major || 'Candidate'}
                 </p>
               </div>
@@ -193,10 +193,10 @@ const Sidebar = ({ isOpen, onClose }) => {
 
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-lg transition-colors border border-transparent hover:border-rose-900/40"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-violet-100 hover:text-white bg-violet-600/20 hover:bg-violet-600/40 rounded-xl transition-colors border border-violet-400/25"
           >
             <LogOut className="w-3.5 h-3.5" />
-            Sign Out
+            Logout
           </button>
         </div>
       </aside>

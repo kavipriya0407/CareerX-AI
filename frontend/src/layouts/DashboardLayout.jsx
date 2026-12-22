@@ -67,7 +67,7 @@ const DashboardLayout = ({ title: propTitle, subtitle: propSubtitle }) => {
   const activeSubtitle = propSubtitle || currentMeta.subtitle;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-[#F7F6FC] flex">
       {/* Sidebar Navigation */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
