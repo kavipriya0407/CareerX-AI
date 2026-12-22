@@ -565,4 +565,93 @@ Format your output EXACTLY as:
                 detail=f"AI interview evaluation failed schema validation: {str(val_err)}",
             )
 
+    def chat_career_assistant(
+        self,
+        message: str,
+        topic: str = "general",
+        history: Optional[List[Dict[str, str]]] = None,
+        student_context: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Gemini-powered beginner-friendly AI Career Assistant supporting Python, Java,
+        SQL, coding doubts, placement prep, resume guidance, and interview practice.
+        Never falls back to fabricated answers when the AI provider fails.
+        """
+        cleaned_message = (message or "").strip()
+        if not cleaned_message:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Please enter a question for the AI Career Assistant.",
+            )
+
+        topic_guides = {
+            "python": "Focus on beginner-friendly Python explanations, syntax clarity, and practical snippets.",
+            "java": "Focus on beginner-friendly Java, OOP, collections, exceptions, and clean code examples.",
+            "sql": "Focus on SQL queries, joins, indexing, normalization, and clear sample query outputs.",
+            "coding": "Debug or explain algorithms, data structures, and logic step-by-step for beginners.",
+            "placement": "Give realistic campus placement preparation advice, study plans, and aptitude/DSA tips.",
+            "resume": "Provide concrete, ATS-friendly resume improvement advice and strong action-verb bullets.",
+            "interview": "Help practice technical and HR interview questions with clear STAR or structured answers.",
+            "general": "Help with coding doubts (Python, Java, SQL), placements, resumes, and interviews.",
+        }
+        topic_focus = topic_guides.get(topic, topic_guides["general"])
+
+        system_instruction = (
+            "You are the CareerX AI Career Assistant — a patient, beginner-friendly mentor for college students "
+            "and freshers. You specialize in Python, Java, SQL, coding doubts, placement preparation, resume "
+            "guidance, and interview practice. Explain concepts simply in plain English, step-by-step, avoiding "
+            "unnecessary jargon. When code or SQL helps, include a short runnable example. "
+            "Return ONLY valid JSON matching the exact schema requested."
+        )
+
+        history_block = ""
+        if history:
+            recent_lines = []
+            for turn in history[-8:]:
+                role_label = "Student" if turn.get("role") == "user" else "Assistant"
+                text = (turn.get("content") or "").strip()[:1000]
+                if text:
+                    recent_lines.append(f"{role_label}: {text}")
+            if recent_lines:
+                history_block = "Recent conversation:\n" + "\n".join(recent_lines) + "\n\n"
+
+        context_block = f"Student context (use only if relevant):\n{student_context}\n\n" if student_context else ""
+
+        prompt = f"""
+Topic Mode: {topic} ({topic_focus})
+{context_block}{history_block}Student Question:
+\"\"\"{cleaned_message}\"\"\"
+
+Respond with a clear, beginner-friendly answer formatted EXACTLY as this JSON object:
+{{
+  "reply": "Clear step-by-step explanation written directly to the student (2-6 concise sentences or short paragraphs).",
+  "key_points": ["Short takeaway 1", "Short takeaway 2", "Short takeaway 3"],
+  "code_example": "Optional short Python/Java/SQL code example as a single string with newlines, or null if not needed",
+  "follow_up_prompts": ["Helpful follow-up question 1", "Helpful follow-up question 2"]
+}}
+"""
+        raw_json = self.generate_json_completion(prompt, system_instruction=system_instruction)
+
+        reply = str(raw_json.get("reply") or "").strip()
+        if not reply:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="AI Career Assistant returned an empty reply. Please try again.",
+            )
+
+        key_points = [str(p).strip() for p in (raw_json.get("key_points") or []) if str(p).strip()][:5]
+        raw_code = raw_json.get("code_example")
+        code_example = str(raw_code).strip() if raw_code and str(raw_code).strip().lower() not in ("null", "none") else None
+        follow_ups = [str(f).strip() for f in (raw_json.get("follow_up_prompts") or []) if str(f).strip()][:3]
+
+        return {
+            "reply": reply,
+            "topic": topic,
+            "key_points": key_points,
+            "code_example": code_example,
+            "follow_up_prompts": follow_ups,
+            "model_provider": settings.LLM_PROVIDER.lower().strip() or "gemini",
+            "ai_powered": True,
+        }
+
 ai_service = AIService()

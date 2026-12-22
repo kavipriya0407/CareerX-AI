@@ -7,6 +7,7 @@ import {
   Compass,
   GraduationCap,
   Sparkles,
+  MessageSquareText,
   Award,
   TrendingUp,
   User,
@@ -24,6 +25,7 @@ const navigationItems = [
   { name: 'Career Explorer', path: '/career-recommendations', icon: Compass },
   { name: 'Learning Roadmap', path: '/course-recommendations', icon: GraduationCap },
   { name: 'AI Interview', path: '/interview-prep', icon: Sparkles, badge: 'New' },
+  { name: 'AI Assistant', path: '/assistant', icon: MessageSquareText, badge: 'Gemini' },
   { name: 'Readiness Score', path: '/readiness-score', icon: Award },
   { name: 'Progress Tracker', path: '/progress-tracker', icon: TrendingUp },
 ];

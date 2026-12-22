@@ -9,7 +9,7 @@ import re
 from app.config import settings
 from app.database import init_db
 from app.utils.datetime_utils import now_ist
-from app.routes import health, auth, resume, skills, career, courses, interview, progress, dashboard, notifications
+from app.routes import health, auth, resume, skills, career, courses, interview, progress, dashboard, notifications, assistant
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("careerx.main")
@@ -53,6 +53,7 @@ app.include_router(interview.router, prefix="/api")
 app.include_router(progress.router, prefix="/api")
 app.include_router(dashboard.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
+app.include_router(assistant.router, prefix="/api")
 
 # Direct root health aliases
 @app.get("/health", tags=["Health"])
@@ -127,7 +128,8 @@ def api_index():
             "/api/interview/evaluate",
             "/api/progress",
             "/api/dashboard/overview",
-            "/api/notifications"
+            "/api/notifications",
+            "/api/assistant/chat"
         ]
     }
 

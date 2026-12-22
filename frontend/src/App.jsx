@@ -14,6 +14,7 @@ import SkillGapPage from './pages/SkillGapPage';
 import CareerRecommendationsPage from './pages/CareerRecommendationsPage';
 import CourseRecommendationsPage from './pages/CourseRecommendationsPage';
 import InterviewPrepPage from './pages/InterviewPrepPage';
+import CareerAssistantPage from './pages/CareerAssistantPage';
 import ReadinessScorePage from './pages/ReadinessScorePage';
 import ProgressTrackerPage from './pages/ProgressTrackerPage';
 import ProfilePage from './pages/ProfilePage';
@@ -38,6 +39,7 @@ function App() {
               <Route path="/career-recommendations" element={<CareerRecommendationsPage />} />
               <Route path="/course-recommendations" element={<CourseRecommendationsPage />} />
               <Route path="/interview-prep" element={<InterviewPrepPage />} />
+              <Route path="/assistant" element={<CareerAssistantPage />} />
               <Route path="/readiness-score" element={<ReadinessScorePage />} />
               <Route path="/progress-tracker" element={<ProgressTrackerPage />} />
               <Route path="/profile" element={<ProfilePage />} />
@@ -48,6 +50,7 @@ function App() {
               <Route path="/courses" element={<Navigate to="/course-recommendations" replace />} />
               <Route path="/careers" element={<Navigate to="/career-recommendations" replace />} />
               <Route path="/interview" element={<Navigate to="/interview-prep" replace />} />
+              <Route path="/career-assistant" element={<Navigate to="/assistant" replace />} />
               <Route path="/resume" element={<Navigate to="/resume-analyzer" replace />} />
               <Route path="/skills" element={<Navigate to="/skill-gaps" replace />} />
               <Route path="/progress" element={<Navigate to="/progress-tracker" replace />} />
