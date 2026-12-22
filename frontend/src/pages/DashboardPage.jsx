@@ -196,14 +196,20 @@ const DashboardPage = () => {
 
         <StatCard
           title="Missing Skills Count"
-          value={`${missingCount} Missing`}
+          value={
+            overview?.top_target_role
+              ? `${missingCount} Missing`
+              : totalSkills === 0
+              ? 'No Data'
+              : `${missingCount} Missing`
+          }
           subtitle={
             overview?.top_target_role
               ? `For ${overview.top_target_role}`
-              : 'Target role gaps'
+              : 'Upload resume to detect gaps'
           }
-          badgeText="Actionable"
-          isPositive={missingCount <= 3}
+          badgeText={overview?.top_target_role ? 'Actionable' : 'Pending'}
+          isPositive={Boolean(overview?.top_target_role) && missingCount <= 3}
           icon={AlertTriangle}
           iconColor="text-amber-600"
           iconBg="bg-amber-50"

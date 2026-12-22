@@ -41,6 +41,7 @@ class SkillGapOverviewResponse(BaseModel):
     total_student_skills: int
     top_career_match: Optional[str] = None
     highest_match_percentage: float = 0.0
+    selected_target_role: Optional[str] = None
     ranked_careers: List[CareerSkillGapItem] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)

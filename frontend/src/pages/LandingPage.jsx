@@ -111,11 +111,13 @@ const LandingPage = () => {
                         <span className="text-4xl font-black">78</span>
                         <span className="text-violet-300 text-sm">/ 100</span>
                       </div>
-                      <p className="text-xs text-slate-300 mt-2">Ranked Job-Ready for Junior Machine Learning Engineer</p>
+                      <p className="text-xs text-slate-300 mt-2">
+                        Calculated dynamically from your uploaded resume and selected target role
+                      </p>
                     </div>
                     <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs">
-                      <span className="text-emerald-400 font-semibold">+14 pts this month</span>
-                      <span className="text-slate-400">P90 Percentile</span>
+                      <span className="text-emerald-400 font-semibold">Live Diagnostic</span>
+                      <span className="text-slate-400">Sample View</span>
                     </div>
                   </div>
 
@@ -135,8 +137,8 @@ const LandingPage = () => {
                       </div>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Missing Critical:</span>
-                      <span className="text-rose-600 font-semibold">Model Evaluation, Celery</span>
+                      <span className="text-slate-500">Gap Detection:</span>
+                      <span className="text-violet-600 font-semibold">Role-Specific Gaps</span>
                     </div>
                   </div>
 

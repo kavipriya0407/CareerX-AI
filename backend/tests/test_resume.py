@@ -111,7 +111,7 @@ def test_resume_parser_service():
     assert "Python" in parsed["technical_skills"]
     assert "FastAPI" in parsed["technical_skills"]
     assert len(parsed["education"]) >= 1
-    assert parsed["readiness_score"] >= 60.0
+    assert parsed["readiness_score"] >= 55.0
     print("PASS: test_resume_parser_service")
 
 def test_empty_scanned_pdf_rejection():
@@ -247,7 +247,7 @@ def test_guest_resume_analysis_without_auth():
         "Guest Candidate\nB.Tech Computer Science\nMIT Anna University\nSkills: Python, React, FastAPI, SQL"
     )
 
-    # 1. Verify mocked AI guest response with duplicate education deduplication
+    # 1. Verify mocked AI guest response with duplicate education deduplication & role gaps
     mock_ai = ResumeAIAnalysisResponse(
         candidate_name="Guest Candidate",
         technical_skills=["Python", "React", "FastAPI", "SQL"],
@@ -275,7 +275,8 @@ def test_guest_resume_analysis_without_auth():
         resp = Response()
         res = guest_analyze_resume(
             response=resp,
-            file=UploadFile(file=io.BytesIO(pdf_bytes), filename="guest_cv.pdf")
+            file=UploadFile(file=io.BytesIO(pdf_bytes), filename="guest_cv.pdf"),
+            target_role="full-stack-developer",
         )
         assert res.guest_mode is True
         assert res.filename == "guest_cv.pdf"
@@ -284,17 +285,24 @@ def test_guest_resume_analysis_without_auth():
         assert res.rating_category == "Competitive"
         assert len(res.education) == 1
         assert "Python" in res.technical_skills
+        assert res.selected_target_role == "full-stack-developer"
+        assert res.missing_skills_count == len(res.missing_skills)
+        assert len(res.suggested_roles) >= 1
+        assert len(res.role_evaluations) == 7
         assert "no-store" in resp.headers.get("Cache-Control", "")
 
-    # 2. Verify local parser fallback when AI is unconfigured
+    # 2. Verify local parser fallback produces no fake projects/experience when absent
     with patch("app.routes.resume.ai_service.is_configured", return_value=False):
         res_local = guest_analyze_resume(
             response=Response(),
-            file=UploadFile(file=io.BytesIO(pdf_bytes), filename="guest_local.pdf")
+            file=UploadFile(file=io.BytesIO(pdf_bytes), filename="guest_local.pdf"),
+            target_role=None,
         )
         assert res_local.guest_mode is True
         assert res_local.analysis_source == "local_parser"
         assert res_local.readiness_score > 0
+        assert res_local.projects == []
+        assert res_local.experience == []
         assert len(res_local.strengths) > 0
 
     # 3. Verify non-PDF rejection

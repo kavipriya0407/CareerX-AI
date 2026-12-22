@@ -285,10 +285,37 @@ const SkillGapPage = () => {
 
       {/* Role Selector Tabs (All 7 Careers Ranked) */}
       {overviewData?.ranked_careers && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 px-1">
-            <span>Ranked Tech Careers (Highest Compatibility First)</span>
-            <span>7 Careers Analyzed</span>
+        <div className="space-y-3">
+          {overviewData.total_student_skills === 0 && (
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+              <span>
+                <strong>No skills extracted yet.</strong> Upload your resume or add skills manually so role matches and missing-skill counts reflect your real background.
+              </span>
+              <Link to="/resume-analyzer" className="shrink-0">
+                <Button variant="primary" size="sm">Upload Resume</Button>
+              </Link>
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+            <div className="text-xs font-semibold text-slate-500">
+              Target Role Selector &amp; AI-Ranked Compatibility
+            </div>
+            <select
+              aria-label="Choose target role"
+              value={selectedRole?.role_slug || ''}
+              onChange={(e) => {
+                const match = overviewData.ranked_careers.find((r) => r.role_slug === e.target.value);
+                if (match) setSelectedRole(match);
+              }}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500"
+            >
+              {overviewData.ranked_careers.map((r) => (
+                <option key={r.role_slug} value={r.role_slug}>
+                  {r.role_title} ({Math.round(r.match_percentage)}% match)
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">

@@ -1,5 +1,5 @@
-from typing import List
-from fastapi import APIRouter, Depends
+from typing import List, Optional, Annotated
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -29,6 +29,7 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard Analytics"])
     summary="Get real database-backed dashboard analytics across all student modules",
 )
 def get_dashboard_overview(
+    target_role: Annotated[Optional[str], Query(description="Optional target role slug or title")] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -37,7 +38,7 @@ def get_dashboard_overview(
     and chronological milestone activity for the authenticated student.
     """
     readiness = readiness_service.calculate_and_persist_readiness(db, current_user)
-    gaps = skill_gap_service.analyze_and_persist_all_gaps(db, current_user.id)
+    gaps = skill_gap_service.analyze_and_persist_all_gaps(db, current_user.id, target_role=target_role)
     progress = progress_service.get_progress_overview(db, current_user.id)
 
     resumes = (
@@ -67,8 +68,18 @@ def get_dashboard_overview(
             analysis_mode="Not Uploaded",
         )
 
-    top_career = gaps.ranked_careers[0] if gaps.ranked_careers else None
-    missing_skills_count = len(top_career.missing_skills) if top_career else 0
+    active_role = None
+    if gaps.selected_target_role:
+        active_role = next(
+            (c for c in gaps.ranked_careers if c.role_slug == gaps.selected_target_role),
+            None,
+        )
+    elif gaps.top_career_match and gaps.ranked_careers:
+        active_role = next(
+            (c for c in gaps.ranked_careers if c.role_title == gaps.top_career_match),
+            None,
+        )
+    missing_skills_count = len(active_role.missing_skills) if active_role else 0
 
     recommended_roles: List[DashboardRoleSummary] = [
         DashboardRoleSummary(

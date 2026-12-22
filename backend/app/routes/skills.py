@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional, Annotated
 import logging
 
 from app.database import get_db
@@ -142,20 +142,39 @@ def delete_my_skill(
 # ---------------------------------------------------------
 
 @router.get(
+    "/roles",
+    summary="List available target career roles and their required skill counts"
+)
+def list_available_roles():
+    """Return available tech career tracks for target-role selection."""
+    from app.services.skill_gap_service import CAREER_ROLES_DATA
+    return [
+        {
+            "slug": r["slug"],
+            "title": r["title"],
+            "demand_level": r["demand_level"],
+            "description": r["description"],
+            "required_skills_count": len(r["required_skills"]),
+        }
+        for r in CAREER_ROLES_DATA
+    ]
+
+
+@router.get(
     "/gaps",
     response_model=SkillGapOverviewResponse,
     summary="Get ranked skill gap analysis across all 7 careers for authenticated student"
 )
 def get_skill_gaps(
+    target_role: Annotated[Optional[str], Query(description="Optional target role slug or title")] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Retrieve personalized skill gap analysis across 7 career roles:
-    Python Developer, Java Developer, Data Analyst, Data Scientist,
-    Machine Learning Engineer, Full Stack Developer, and AI Engineer.
+    Retrieve personalized skill gap analysis across 7 career roles.
+    Pass `target_role` to compute gaps focused on a selected role.
     """
-    return skill_gap_service.analyze_and_persist_all_gaps(db, current_user.id)
+    return skill_gap_service.analyze_and_persist_all_gaps(db, current_user.id, target_role=target_role)
 
 @router.get(
     "/gaps/{role_slug}",

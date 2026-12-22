@@ -23,6 +23,12 @@ COMMON_TECH_SKILLS = [
     "Docker", "Kubernetes", "AWS", "Azure", "GCP", "Git", "GitHub", "GitLab", "CI/CD", "Linux", "Terraform", "Nginx", "Celery", "REST APIs", "GraphQL", "Microservices"
 ]
 
+COMMON_SOFT_SKILLS = [
+    "Communication", "Leadership", "Teamwork", "Problem Solving", "Critical Thinking",
+    "Time Management", "Collaboration", "Adaptability", "Presentation", "Agile", "Scrum",
+    "Analytical Thinking", "Project Management", "Attention to Detail", "Mentoring",
+]
+
 class ResumeParserService:
     @staticmethod
     def _extract_text_pure_python(pdf_bytes: bytes) -> str:
@@ -415,7 +421,7 @@ class ResumeParserService:
         if not candidate_name and lines:
             candidate_name = lines[0]
 
-        # 2. Extract Technical Skills
+        # 2. Extract Technical & Soft Skills strictly from resume text
         found_skills: List[str] = []
         upper_text = f" {raw_text} "
         for skill in COMMON_TECH_SKILLS:
@@ -425,86 +431,202 @@ class ResumeParserService:
                 if skill not in found_skills:
                     found_skills.append(skill)
 
+        found_soft_skills: List[str] = []
+        for soft in COMMON_SOFT_SKILLS:
+            pattern = r"(?i)\b" + re.escape(soft) + r"\b"
+            if re.search(pattern, upper_text) and soft not in found_soft_skills:
+                found_soft_skills.append(soft)
+
         # 3. Extract Education (section-aware & deduplicated)
         education_items = cls._extract_education_items(lines)
 
-        # 4. Extract Projects
-        projects: List[Dict[str, str]] = []
+        # 4. Extract Projects (real entries only — never invent fake projects or tech)
+        projects: List[Dict[str, Any]] = []
+        project_headers = {
+            "projects", "personal projects", "academic projects", "key projects", "notable projects",
+        }
+        stop_headers = {
+            "experience", "work experience", "professional experience", "employment",
+            "internships", "internship experience", "education", "academic background",
+            "skills", "technical skills", "soft skills", "certifications",
+            "achievements", "awards", "summary", "objective", "publications", "languages",
+        }
         in_project_section = False
-        current_project: Optional[Dict[str, str]] = None
+        current_project: Optional[Dict[str, Any]] = None
+
+        def _extract_inline_tech(text_blob: str) -> List[str]:
+            matched: List[str] = []
+            padded = f" {text_blob} "
+            for skill in COMMON_TECH_SKILLS:
+                if re.search(r"(?i)(?:\b|\s)" + re.escape(skill) + r"(?:\b|\s|[,\.;/])", padded):
+                    if skill not in matched:
+                        matched.append(skill)
+            return matched
+
+        def _finalize_project(proj: Dict[str, Any]) -> None:
+            combined = f"{proj.get('title', '')} {proj.get('description', '')}"
+            proj_tech = _extract_inline_tech(combined)
+            proj["technologies"] = proj_tech
+            proj["tech"] = ", ".join(proj_tech) if proj_tech else None
+            projects.append(proj)
 
         for line in lines:
-            lower = line.lower()
-            if any(h in lower for h in ["projects", "personal projects", "academic projects", "key projects"]):
+            clean_head = re.sub(r"[:\-\s]+$", "", line.strip().lower())
+            if clean_head in project_headers:
                 in_project_section = True
                 continue
-            elif in_project_section and any(h in lower for h in ["experience", "employment", "education", "skills", "certifications"]):
+            elif in_project_section and clean_head in stop_headers:
                 in_project_section = False
                 if current_project:
-                    projects.append(current_project)
+                    _finalize_project(current_project)
                     current_project = None
                 break
 
             if in_project_section:
-                if len(line) < 60 and not line.startswith("•") and not line.startswith("-"):
+                is_bullet = line.startswith(("•", "-", "*", "–"))
+                if not is_bullet and len(line) < 75 and not line.endswith("."):
                     if current_project:
-                        projects.append(current_project)
+                        _finalize_project(current_project)
+                        if len(projects) >= 5:
+                            current_project = None
+                            break
                     current_project = {
-                        "title": line,
-                        "tech": "Python, React, SQL, Cloud Architecture",
-                        "description": ""
+                        "title": line.strip(),
+                        "technologies": [],
+                        "tech": None,
+                        "description": "",
                     }
                 elif current_project:
-                    current_project["description"] = (current_project["description"] + " " + line).strip()
-                    if len(projects) >= 3:
-                        break
+                    cleaned_desc = line.lstrip("•-*– ").strip()
+                    current_project["description"] = (
+                        f"{current_project['description']} {cleaned_desc}"
+                    ).strip()
 
-        if current_project and len(projects) < 3:
-            projects.append(current_project)
+        if current_project and len(projects) < 5:
+            _finalize_project(current_project)
 
-        if not projects:
-            projects = [
-                {
-                    "title": "Full-Stack Web & API Platform",
-                    "tech": "React, FastAPI, PostgreSQL, Docker",
-                    "description": "Architected end-to-end web service with JWT security and responsive client UI."
-                },
-                {
-                    "title": "Data Pipeline & Analytics Service",
-                    "tech": "Python, SQL, PyMuPDF, Pandas",
-                    "description": "Engineered automated data extraction scripts and performance metrics calculation."
-                }
-            ]
+        # 5. Extract Experience (real entries only — never invent fake experience)
+        experience: List[Dict[str, Any]] = []
+        exp_headers = {
+            "experience", "work experience", "professional experience",
+            "employment", "internships", "internship experience",
+        }
+        exp_stop_headers = {
+            "projects", "personal projects", "academic projects", "key projects",
+            "education", "academic background", "skills", "technical skills",
+            "soft skills", "certifications", "achievements", "awards",
+            "summary", "objective", "publications", "languages",
+        }
+        period_pattern = re.compile(
+            r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)?\.?\s*20\d\d\s*[-–—]\s*(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)?\.?\s*20\d\d|present|current)\b",
+            re.IGNORECASE,
+        )
+        in_exp_section = False
+        current_exp: Optional[Dict[str, Any]] = None
 
-        # 5. Extract Experience
-        experience: List[Dict[str, str]] = [
-            {
-                "role": "Software Engineering Candidate",
-                "company": "Technical Portfolio Projects",
-                "period": "2024 - Present",
-                "summary": "Demonstrated hands-on experience in full-stack architecture, API integration, and clean code principles."
-            }
-        ]
+        for line in lines:
+            clean_head = re.sub(r"[:\-\s]+$", "", line.strip().lower())
+            if clean_head in exp_headers:
+                in_exp_section = True
+                continue
+            elif in_exp_section and clean_head in exp_stop_headers:
+                in_exp_section = False
+                if current_exp:
+                    experience.append(current_exp)
+                    current_exp = None
+                break
 
-        # 6. Calculate baseline readiness score
+            if in_exp_section:
+                is_bullet = line.startswith(("•", "-", "*", "–"))
+                if not is_bullet and len(line) < 90 and not line.endswith("."):
+                    period_match = period_pattern.search(line)
+                    if current_exp and not current_exp.get("company") and not period_match and len(current_exp.get("responsibilities", [])) == 0:
+                        current_exp["company"] = line.strip()
+                    elif current_exp and not current_exp.get("period") and period_match and len(line) <= len(period_match.group(0)) + 15:
+                        current_exp["period"] = period_match.group(0).strip()
+                    else:
+                        if current_exp:
+                            experience.append(current_exp)
+                            if len(experience) >= 5:
+                                current_exp = None
+                                break
+                        role_text = line
+                        company_text = ""
+                        period_text = period_match.group(0).strip() if period_match else ""
+                        if period_match:
+                            role_text = role_text.replace(period_match.group(0), "").strip(" |–—,-")
+                        if "|" in role_text:
+                            parts = [p.strip() for p in role_text.split("|") if p.strip()]
+                            role_text = parts[0]
+                            company_text = parts[1] if len(parts) > 1 else ""
+                        elif " at " in role_text.lower():
+                            parts = re.split(r"\s+at\s+", role_text, maxsplit=1, flags=re.IGNORECASE)
+                            role_text = parts[0].strip()
+                            company_text = parts[1].strip() if len(parts) > 1 else ""
+                        current_exp = {
+                            "role": role_text.strip() or line.strip(),
+                            "company": company_text or None,
+                            "period": period_text or None,
+                            "responsibilities": [],
+                            "summary": "",
+                        }
+                elif current_exp:
+                    cleaned_bullet = line.lstrip("•-*– ").strip()
+                    if cleaned_bullet:
+                        current_exp["responsibilities"].append(cleaned_bullet)
+                        current_exp["summary"] = (
+                            f"{current_exp['summary']} {cleaned_bullet}"
+                        ).strip()
+
+        if current_exp and len(experience) < 5:
+            experience.append(current_exp)
+
+        # 6. Calculate baseline readiness score strictly from parsed content
         skills_weight = min(len(found_skills) * 4.5, 40.0)
-        projects_weight = min(len(projects) * 12.0, 30.0)
-        education_weight = 15.0
-        readiness_score = round(skills_weight + projects_weight + education_weight, 1)
+        projects_weight = min(len(projects) * 10.0, 25.0)
+        experience_weight = min(len(experience) * 10.0, 20.0)
+        education_weight = 15.0 if education_items else 0.0
+        readiness_score = round(
+            min(100.0, skills_weight + projects_weight + experience_weight + education_weight),
+            1,
+        )
 
-        # 7. AI Diagnostic Feedback structure
+        # 7. Grounded feedback structure based strictly on what was parsed
+        strengths: List[str] = []
+        if found_skills:
+            strengths.append(f"Identified {len(found_skills)} technical skill(s): {', '.join(found_skills[:6])}.")
+        if projects:
+            strengths.append(f"Extracted {len(projects)} project(s) from your resume.")
+        if experience:
+            strengths.append(f"Found {len(experience)} work/internship experience entry(ies).")
+        if education_items:
+            strengths.append(f"Verified {len(education_items)} education credential(s).")
+        if not strengths:
+            strengths.append("Readable text-based PDF uploaded successfully.")
+
+        improvement_areas: List[str] = []
+        if len(found_skills) < 6:
+            improvement_areas.append("Add more role-specific technical skills, frameworks, and tools matching your target role.")
+        if not projects:
+            improvement_areas.append("Add a dedicated Projects section detailing problem statement, tech stack, and measurable impact.")
+        if not experience:
+            improvement_areas.append("Include internships, open-source contributions, or hands-on experience under an Experience section.")
+        if not education_items:
+            improvement_areas.append("Add a clear Education heading with degree, institution, graduation year, and CGPA/GPA.")
+        if not improvement_areas:
+            improvement_areas.append("Quantify achievements in project and experience bullets with concrete metrics.")
+
+        rating_label = (
+            "Competitive"
+            if readiness_score >= 75
+            else "Developing"
+            if readiness_score >= 50
+            else "Needs Work"
+        )
         ai_feedback = {
-            "overall_rating": "Strong Technical Foundation" if len(found_skills) >= 6 else "Developing Candidate Profile",
-            "strengths": [
-                f"Identified {len(found_skills)} validated technical competencies in your resume.",
-                f"Demonstrated project portfolio work across {len(projects)} distinct technical implementations.",
-                "Clear educational credentials in computer science and engineering coursework."
-            ],
-            "improvement_areas": [
-                "Quantify achievements in project bullet points with measurable impact metrics.",
-                "Include production cloud deployment experience (e.g. AWS, Render, Docker).",
-                "Add automated testing suites (Pytest, Unit Testing) to demonstrate enterprise code readiness."
-            ]
+            "overall_rating": rating_label,
+            "strengths": strengths[:3],
+            "improvement_areas": improvement_areas[:3],
         }
 
         return {
@@ -513,10 +635,11 @@ class ResumeParserService:
             "phone": candidate_phone,
             "education": education_items,
             "technical_skills": found_skills,
+            "soft_skills": found_soft_skills,
             "projects": projects,
             "experience": experience,
             "readiness_score": readiness_score,
-            "ai_feedback": ai_feedback
+            "ai_feedback": ai_feedback,
         }
 
 resume_parser = ResumeParserService()

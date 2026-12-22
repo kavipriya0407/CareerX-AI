@@ -124,9 +124,15 @@ const CareerRecommendationsPage = () => {
               </span>
               <Compass className="w-4 h-4 text-violet-200" />
             </div>
-            <p className="text-lg font-extrabold mt-2">{data.top_career_match || 'Pending Skills'}</p>
+            <p className="text-lg font-extrabold mt-2">
+              {totalSkills > 0 && data.top_career_match
+                ? data.top_career_match
+                : 'Upload Resume to Suggest Roles'}
+            </p>
             <p className="text-xs text-violet-100 mt-1">
-              {Math.round(data.highest_match_percentage || 0)}% alignment with industry requirements
+              {totalSkills > 0
+                ? `${Math.round(data.highest_match_percentage || 0)}% alignment with industry requirements`
+                : 'Add skills or upload your PDF for AI role matching'}
             </p>
           </Card>
 

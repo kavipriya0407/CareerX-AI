@@ -108,7 +108,7 @@ class InterviewService:
     ) -> Tuple[str, List[str], List[Dict[str, Any]], str]:
         """Gather target role, verified skills, resume projects, and raw text."""
         overview = skill_gap_service.analyze_and_persist_all_gaps(db, user_id)
-        default_role = overview.top_career_match or "Python Developer"
+        default_role = overview.top_career_match or "Full Stack Developer"
 
         db_skills = [
             s.name for s in db.query(Skill).filter(Skill.user_id == user_id).all() if s.name

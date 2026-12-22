@@ -314,10 +314,87 @@ class SkillGapService:
             compatibility
         )
 
+    def resolve_target_role_slug(self, target_role: Optional[str]) -> Optional[str]:
+        """Resolve a user-supplied role title or slug to a canonical role slug."""
+        if not target_role:
+            return None
+        cleaned = re.sub(r"[^a-z0-9]+", "-", target_role.strip().lower()).strip("-")
+        for role_data in CAREER_ROLES_DATA:
+            if cleaned == role_data["slug"] or target_role.strip().lower() == role_data["title"].lower():
+                return role_data["slug"]
+        return None
+
+    def evaluate_skills_against_roles(
+        self,
+        candidate_skills: Set[str],
+        target_role: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Stateless role-fit evaluation for Guest Mode or ad-hoc resume analysis.
+        Never defaults to Python Developer when candidate_skills is empty.
+        """
+        evaluations: List[Dict[str, Any]] = []
+        for idx, role_data in enumerate(CAREER_ROLES_DATA):
+            (
+                existing,
+                missing,
+                partial,
+                recommended,
+                match_pct,
+                compat,
+            ) = self.evaluate_role_gap(candidate_skills, role_data["required_skills"])
+
+            if not candidate_skills:
+                rationale = "Upload a skill-rich resume to measure alignment for this role."
+            elif existing:
+                rationale = (
+                    f"Matched {len(existing)}/{len(role_data['required_skills'])} required skills "
+                    f"({', '.join(existing[:4])})."
+                )
+            else:
+                rationale = f"No direct skill overlap detected yet with core {role_data['title']} requirements."
+
+            evaluations.append(
+                {
+                    "role_id": idx + 1,
+                    "role_slug": role_data["slug"],
+                    "role_title": role_data["title"],
+                    "description": role_data["description"],
+                    "demand_level": role_data["demand_level"],
+                    "match_percentage": match_pct,
+                    "compatibility_level": compat,
+                    "total_required_skills": len(role_data["required_skills"]),
+                    "matched_skills_count": len(existing),
+                    "missing_skills_count": len(missing),
+                    "existing_skills": existing,
+                    "missing_skills": missing,
+                    "partially_matched_skills": partial,
+                    "recommended_skills": recommended,
+                    "rationale": rationale,
+                }
+            )
+
+        evaluations.sort(key=lambda item: (item["match_percentage"], item["matched_skills_count"]), reverse=True)
+
+        target_slug = self.resolve_target_role_slug(target_role)
+        selected_eval = None
+        if target_slug:
+            selected_eval = next((e for e in evaluations if e["role_slug"] == target_slug), None)
+        elif candidate_skills and evaluations and evaluations[0]["match_percentage"] > 0:
+            selected_eval = evaluations[0]
+
+        suggested = [e for e in evaluations if e["match_percentage"] > 0][:3]
+        return {
+            "selected_role": selected_eval,
+            "suggested_roles": suggested,
+            "all_roles": evaluations,
+        }
+
     def analyze_and_persist_all_gaps(
         self,
         db: Session,
-        user_id: int
+        user_id: int,
+        target_role: Optional[str] = None,
     ) -> SkillGapOverviewResponse:
         """
         Execute skill gap analysis across all 7 careers for a student, persist results
@@ -385,17 +462,36 @@ class SkillGapService:
 
         db.commit()
 
-        # Sort descending by match_percentage
-        ranked_items.sort(key=lambda item: item.match_percentage, reverse=True)
+        # Sort descending by match_percentage and matched count
+        ranked_items.sort(
+            key=lambda item: (item.match_percentage, item.matched_skills_count),
+            reverse=True,
+        )
 
-        top_match = ranked_items[0].role_title if ranked_items else None
-        highest_pct = ranked_items[0].match_percentage if ranked_items else 0.0
+        # Never invent a hardcoded default top match (like Python Developer) when profile has 0 skills
+        target_slug = self.resolve_target_role_slug(target_role)
+        selected_item = (
+            next((item for item in ranked_items if item.role_slug == target_slug), None)
+            if target_slug
+            else None
+        )
+
+        if selected_item:
+            top_match = selected_item.role_title
+            highest_pct = selected_item.match_percentage
+        elif candidate_skills and ranked_items and ranked_items[0].match_percentage > 0:
+            top_match = ranked_items[0].role_title
+            highest_pct = ranked_items[0].match_percentage
+        else:
+            top_match = None
+            highest_pct = 0.0
 
         return SkillGapOverviewResponse(
             student_id=user_id,
             total_student_skills=len(candidate_skills),
             top_career_match=top_match,
             highest_match_percentage=highest_pct,
+            selected_target_role=selected_item.role_slug if selected_item else None,
             ranked_careers=ranked_items
         )
 

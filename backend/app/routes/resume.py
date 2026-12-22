@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional, Annotated
 import logging
@@ -11,8 +11,14 @@ from app.models.skill import Skill
 from app.utils.dependencies import get_current_user
 from app.services.resume_parser import resume_parser
 from app.services.ai_service import ai_service
+from app.services.skill_gap_service import skill_gap_service
 from app.services.notification_service import notification_service
-from app.schemas.resume import ResumeResponse, ResumeHistoryItem, GuestResumeAnalysisResponse
+from app.schemas.resume import (
+    ResumeResponse,
+    ResumeHistoryItem,
+    GuestResumeAnalysisResponse,
+    GuestRoleEvaluation,
+)
 from app.schemas.ai import ResumeAIAnalysisResponse
 
 logger = logging.getLogger("careerx.resume")
@@ -103,10 +109,12 @@ def _run_resume_pipeline(
 def guest_analyze_resume(
     response: Response,
     file: UploadFile = File(...),
+    target_role: Annotated[Optional[str], Form()] = None,
 ):
     """
     Analyze a single PDF resume for a guest visitor without login or database persistence.
-    Returns basic AI/parser diagnostics and keeps saved history/personalized modules gated behind registration.
+    Returns separated Education, Skills, Projects, Experience, AI-suggested roles,
+    and genuine role-specific skill gaps for the selected (or best-matched) target role.
     """
     if response is not None:
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
@@ -118,6 +126,28 @@ def guest_analyze_resume(
     )
 
     deduped_education = resume_parser.deduplicate_education(structured_data.get("education") or [])
+    tech_skills = list(structured_data.get("technical_skills") or [])
+    soft_skills = list(structured_data.get("soft_skills") or [])
+    projects = list(structured_data.get("projects") or [])
+    experience = list(structured_data.get("experience") or [])
+
+    # Compute genuine role-specific skill gaps & AI-suggested roles from the actual resume skills
+    candidate_skill_set = {
+        s.strip() for s in (tech_skills + soft_skills) if isinstance(s, str) and s.strip()
+    }
+    for proj in projects:
+        if isinstance(proj, dict):
+            for t in (proj.get("technologies") or []):
+                if isinstance(t, str) and t.strip():
+                    candidate_skill_set.add(t.strip())
+
+    role_eval = skill_gap_service.evaluate_skills_against_roles(
+        candidate_skill_set, target_role=target_role
+    )
+    selected_eval = role_eval.get("selected_role")
+    suggested_roles = [GuestRoleEvaluation(**r) for r in role_eval.get("suggested_roles", [])]
+    all_role_evaluations = [GuestRoleEvaluation(**r) for r in role_eval.get("all_roles", [])]
+
     explainable = structured_data.get("explainable_score") or {}
     ai_feedback = structured_data.get("feedback") or structured_data.get("ai_feedback") or {}
 
@@ -149,11 +179,21 @@ def guest_analyze_resume(
         readiness_score=round(float(readiness_score), 1),
         rating_category=rating_category,
         score_rationale=explainable.get("rationale"),
-        technical_skills=list(structured_data.get("technical_skills") or [])[:15],
-        soft_skills=list(structured_data.get("soft_skills") or [])[:8],
+        technical_skills=tech_skills[:20],
+        soft_skills=soft_skills[:12],
         education=deduped_education,
-        projects_count=len(structured_data.get("projects") or []),
-        experience_count=len(structured_data.get("experience") or []),
+        projects=projects[:5],
+        experience=experience[:5],
+        projects_count=len(projects),
+        experience_count=len(experience),
+        selected_target_role=selected_eval["role_slug"] if selected_eval else None,
+        selected_target_role_title=selected_eval["role_title"] if selected_eval else None,
+        role_match_percentage=selected_eval["match_percentage"] if selected_eval else 0.0,
+        matched_skills=selected_eval["existing_skills"] if selected_eval else [],
+        missing_skills=selected_eval["missing_skills"] if selected_eval else [],
+        missing_skills_count=selected_eval["missing_skills_count"] if selected_eval else 0,
+        suggested_roles=suggested_roles,
+        role_evaluations=all_role_evaluations,
         strengths=strengths,
         improvement_areas=improvement_areas,
         guest_mode=True,
