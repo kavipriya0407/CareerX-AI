@@ -59,9 +59,9 @@ class Settings(BaseSettings):
                 r"^(https?://(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|"
                 r"192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|"
                 r"172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?|"
-                r"https://careerx-ai-system(-[a-z0-9-]+)?\.vercel\.app)$"
+                r"https://[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.vercel\.app)$"
             )
-        return r"^https://careerx-ai-system(-[a-z0-9-]+)?\.vercel\.app$"
+        return r"^https://[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.vercel\.app$"
 
     class Config:
         env_file = ".env"
