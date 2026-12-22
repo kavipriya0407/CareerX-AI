@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sparkles, ArrowRight, Mail, Lock, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Sparkles, ArrowRight, Mail, Lock, AlertCircle, CheckCircle2, ShieldCheck, GraduationCap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -8,7 +8,7 @@ import Card from '../components/Card';
 const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, loading, isAuthenticated } = useAuth();
+  const { login, loading, isAuthenticated, user } = useAuth();
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
 
@@ -27,13 +27,15 @@ const LoginPage = () => {
     }
   }, [location]);
 
-  // If already logged in, redirect to dashboard
+  // If already logged in, redirect by role
   useEffect(() => {
-    if (isAuthenticated) {
-      const from = location.state?.from?.pathname || '/dashboard';
+    if (isAuthenticated && user) {
+      const isUserAdmin = (user.role || 'STUDENT').toUpperCase() === 'ADMIN';
+      const defaultTarget = isUserAdmin ? '/admin' : '/dashboard';
+      const from = location.state?.from?.pathname || defaultTarget;
       navigate(from, { replace: true });
     }
-  }, [isAuthenticated, navigate, location]);
+  }, [isAuthenticated, user, navigate, location]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -48,8 +50,10 @@ const LoginPage = () => {
     }
 
     try {
-      await login(formData.email, formData.password);
-      const from = location.state?.from?.pathname || '/dashboard';
+      const res = await login(formData.email, formData.password);
+      const isUserAdmin = (res?.user?.role || 'STUDENT').toUpperCase() === 'ADMIN';
+      const defaultTarget = isUserAdmin ? '/admin' : '/dashboard';
+      const from = location.state?.from?.pathname || defaultTarget;
       navigate(from, { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid email or password.');
@@ -57,14 +61,14 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-[#F7F4FF] via-[#FAF9FF] to-[#EDE9FE]/70 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Link to="/" className="flex items-center justify-center gap-2 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-violet-200">
-            <Sparkles className="w-5 h-5" />
+        <Link to="/" className="flex items-center justify-center gap-2.5 group">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#5420D6] to-[#792EFF] flex items-center justify-center text-white shadow-md shadow-violet-300/50">
+            <GraduationCap className="w-5 h-5" />
           </div>
-          <span className="text-2xl font-bold tracking-tight text-slate-900">
-            Career<span className="text-violet-600">X</span> AI
+          <span className="text-2xl font-extrabold tracking-tight text-[#14133B]">
+            Career<span className="text-[#792EFF]">X</span> AI
           </span>
         </Link>
         <h2 className="mt-6 text-center text-2xl font-extrabold text-slate-900">
@@ -143,6 +147,17 @@ const LoginPage = () => {
               Sign In to Dashboard
             </Button>
           </form>
+
+          <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-slate-500">Administrator access?</span>
+            <Link
+              to="/admin/login"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#5420D6] hover:text-[#792EFF] transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Admin Login &rarr;
+            </Link>
+          </div>
         </Card>
       </div>
     </div>

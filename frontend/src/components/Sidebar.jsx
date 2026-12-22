@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   FileText,
@@ -20,26 +20,32 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 const navigationItems = [
-  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-  { name: 'Resume Analyzer', path: '/resume-analyzer', icon: FileText, badge: 'AI' },
-  { name: 'Resume Builder', path: '/resume-builder', icon: FileText, badge: 'ATS' },
-  { name: 'Skill Gap Analysis', path: '/skill-gaps', icon: Target },
-  { name: 'Career Explorer', path: '/career-recommendations', icon: Compass },
-  { name: 'Learning Roadmap', path: '/course-recommendations', icon: GraduationCap },
-  { name: 'AI Interview', path: '/interview-prep', icon: Sparkles, badge: 'New' },
-  { name: 'AI Assistant', path: '/assistant', icon: MessageSquareText, badge: 'Gemini' },
-  { name: 'Readiness Score', path: '/readiness-score', icon: Award },
-  { name: 'Progress Tracker', path: '/progress-tracker', icon: TrendingUp },
+  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, tip: 'Overview & readiness metrics' },
+  { name: 'Resume Analyzer', path: '/resume-analyzer', icon: FileText, badge: 'AI', tip: 'PDF parsing & Gemini diagnostics' },
+  { name: 'Resume Builder', path: '/resume-builder', icon: FileText, badge: 'ATS', tip: 'Build & export ATS PDF resume' },
+  { name: 'Skill Gap Analysis', path: '/skill-gaps', icon: Target, tip: 'Compare skills vs role benchmarks' },
+  { name: 'Career Explorer', path: '/career-recommendations', icon: Compass, tip: 'Explore ranked career matches' },
+  { name: 'Learning Roadmap', path: '/course-recommendations', icon: GraduationCap, tip: 'Curated courses & certifications' },
+  { name: 'AI Interview', path: '/interview-prep', icon: Sparkles, badge: 'New', tip: 'Practice AI mock interviews' },
+  { name: 'AI Assistant', path: '/assistant', icon: MessageSquareText, badge: 'Gemini', tip: 'Ask coding & placement doubts' },
+  { name: 'Readiness Score', path: '/readiness-score', icon: Award, tip: '5-factor job readiness audit' },
+  { name: 'Progress Tracker', path: '/progress-tracker', icon: TrendingUp, tip: 'Track weekly learning velocity' },
 ];
 
 const secondaryItems = [
-  { name: 'Student Profile', path: '/profile', icon: User },
-  { name: 'Settings', path: '/settings', icon: Settings },
+  { name: 'Student Profile', path: '/profile', icon: User, tip: 'Academic profile & college details' },
+  { name: 'Settings', path: '/settings', icon: Settings, tip: 'Security & account preferences' },
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {
   const { user, logout, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleNavigate = (path) => {
+    navigate(path);
+    if (onClose) onClose();
+  };
 
   const handleLogout = () => {
     logout();
@@ -95,43 +101,46 @@ const Sidebar = ({ isOpen, onClose }) => {
             <nav className="space-y-1">
               {navigationItems.map((item) => {
                 const Icon = item.icon;
+                const isActive = location.pathname === item.path;
                 return (
-                  <NavLink
+                  <button
                     key={item.path}
-                    to={item.path}
-                    onClick={() => onClose && onClose()}
-                    className={({ isActive }) =>
-                      `group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
-                        isActive
-                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] text-white shadow-md shadow-violet-600/30'
-                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                      }`
-                    }
+                    type="button"
+                    onClick={() => handleNavigate(item.path)}
+                    className={`group/nav relative w-full cursor-pointer flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ease-out text-left ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#6D28D9] text-white shadow-md shadow-[#792EFF]/35'
+                        : 'text-slate-300 hover:bg-[#792EFF]/20 hover:text-white hover:translate-x-1 hover:shadow-sm'
+                    }`}
                   >
-                    {({ isActive }) => (
-                      <>
-                        <div className="flex items-center gap-3">
-                          <Icon
-                            className={`w-4 h-4 transition-colors ${
-                              isActive ? 'text-white' : 'text-slate-400 group-hover:text-violet-400'
-                            }`}
-                          />
-                          <span>{item.name}</span>
-                        </div>
-                        {item.badge && (
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
-                              isActive
-                                ? 'bg-white/20 text-white'
-                                : 'bg-violet-950 text-violet-300 border border-violet-800/40'
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover/nav:scale-110 ${
+                          isActive ? 'text-white' : 'text-slate-400 group-hover/nav:text-violet-300'
+                        }`}
+                      />
+                      <span className="truncate">{item.name}</span>
+                    </div>
+                    {item.badge && (
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider shrink-0 ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#5420D6]/40 text-violet-200 border border-violet-500/30 group-hover/nav:bg-[#792EFF]/50'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
                     )}
-                  </NavLink>
+                    {item.tip && (
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none hidden lg:block absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded-lg bg-[#14133B] border border-violet-400/30 px-2.5 py-1.5 text-[11px] font-medium text-violet-100 shadow-xl opacity-0 -translate-x-1 group-hover/nav:opacity-100 group-hover/nav:translate-x-0 transition-all duration-150"
+                      >
+                        {item.tip}
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </nav>
@@ -143,52 +152,53 @@ const Sidebar = ({ isOpen, onClose }) => {
             </p>
             <nav className="space-y-1">
               {isAdmin && (
-                <NavLink
-                  to="/admin"
-                  onClick={() => onClose && onClose()}
-                  className={({ isActive }) =>
-                    `group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
-                      isActive
-                        ? 'bg-gradient-to-r from-[#5420D6] to-[#792EFF] text-white shadow-md'
-                        : 'text-amber-300 hover:bg-white/10 hover:text-white'
-                    }`
-                  }
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/admin')}
+                  className={`group/nav relative w-full cursor-pointer flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ease-out text-left ${
+                    location.pathname === '/admin'
+                      ? 'bg-gradient-to-r from-[#5420D6] to-[#792EFF] text-white shadow-md shadow-[#792EFF]/35'
+                      : 'text-amber-300 hover:bg-[#792EFF]/20 hover:text-white hover:translate-x-1'
+                  }`}
                 >
                   <div className="flex items-center gap-3">
-                    <ShieldCheck className="w-4 h-4" />
+                    <ShieldCheck className="w-4 h-4 transition-transform duration-200 group-hover/nav:scale-110" />
                     <span>Admin Console</span>
                   </div>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-bold">
                     ADMIN
                   </span>
-                </NavLink>
+                </button>
               )}
               {secondaryItems.map((item) => {
                 const Icon = item.icon;
+                const isActive = location.pathname === item.path;
                 return (
-                  <NavLink
+                  <button
                     key={item.path}
-                    to={item.path}
-                    onClick={() => onClose && onClose()}
-                    className={({ isActive }) =>
-                      `group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
-                        isActive
-                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] text-white shadow-md shadow-violet-600/30'
-                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                      }`
-                    }
+                    type="button"
+                    onClick={() => handleNavigate(item.path)}
+                    className={`group/nav relative w-full cursor-pointer flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ease-out text-left ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#6D28D9] text-white shadow-md shadow-[#792EFF]/35'
+                        : 'text-slate-300 hover:bg-[#792EFF]/20 hover:text-white hover:translate-x-1'
+                    }`}
                   >
-                    {({ isActive }) => (
-                      <>
-                        <Icon
-                          className={`w-4 h-4 transition-colors ${
-                            isActive ? 'text-white' : 'text-slate-400 group-hover:text-violet-400'
-                          }`}
-                        />
-                        <span>{item.name}</span>
-                      </>
+                    <Icon
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover/nav:scale-110 ${
+                        isActive ? 'text-white' : 'text-slate-400 group-hover/nav:text-violet-300'
+                      }`}
+                    />
+                    <span>{item.name}</span>
+                    {item.tip && (
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none hidden lg:block absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 z-50 whitespace-nowrap rounded-lg bg-[#14133B] border border-violet-400/30 px-2.5 py-1.5 text-[11px] font-medium text-violet-100 shadow-xl opacity-0 -translate-x-1 group-hover/nav:opacity-100 group-hover/nav:translate-x-0 transition-all duration-150"
+                      >
+                        {item.tip}
+                      </span>
                     )}
-                  </NavLink>
+                  </button>
                 );
               })}
             </nav>
