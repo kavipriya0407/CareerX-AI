@@ -371,8 +371,40 @@ def test_readiness_progress_and_dashboard_integration():
         baseline = get_readiness_score(current_user=user1, db=db)
         assert baseline.student_id == user1.id
         assert len(baseline.criteria) == 5
+        assert [c.weight_pct for c in baseline.criteria] == [35, 25, 15, 15, 10]
         assert sum(c.weight_pct for c in baseline.criteria) == 100
+        assert baseline.percentile is None, "No fake percentile rankings allowed"
+        # Missing skills/projects/certs/interview must be marked Not Enough Data with 0 contribution
+        by_cat = {c.category: c for c in baseline.criteria}
+        for missing_cat in [
+            "Technical Skills Alignment",
+            "Project Experience & Scope",
+            "Verified Certifications & Proof",
+            "Interview Readiness & Practice",
+        ]:
+            assert by_cat[missing_cat].has_data is False
+            assert by_cat[missing_cat].score is None
+            assert by_cat[missing_cat].status == "Not Enough Data"
+            assert by_cat[missing_cat].weighted_contribution == 0.0
+        assert baseline.overall_score == round(sum(c.weighted_contribution for c in baseline.criteria), 1)
         baseline_score = baseline.overall_score
+
+        # Brand-new user with zero profile fields -> 0% coverage, Not Enough Data
+        blank_user = User(
+            full_name="Blank Student",
+            email="blank.student@university.edu",
+            hashed_password="hash",
+            is_active=True,
+        )
+        db.add(blank_user)
+        db.commit()
+        db.refresh(blank_user)
+        blank_score = get_readiness_score(current_user=blank_user, db=db)
+        assert blank_score.overall_score == 0.0
+        assert blank_score.data_coverage_pct == 0
+        assert blank_score.status_tier == "Not Enough Data"
+        assert blank_score.percentile is None
+        assert all(c.status == "Not Enough Data" and c.score is None for c in blank_score.criteria)
 
         # Add skills, resume, completed course, interview evaluation, and progress logs
         for skill in ["Python", "FastAPI", "PostgreSQL", "Docker", "Git", "REST APIs", "Redis", "Linux"]:

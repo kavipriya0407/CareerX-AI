@@ -160,9 +160,17 @@ const DashboardPage = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
           title="Career Readiness Score"
-          value={`${readinessScore} / 100`}
+          value={
+            (overview?.data_coverage_pct ?? 0) > 0
+              ? `${readinessScore} / 100`
+              : 'Not Enough Data'
+          }
           subtitle={overview?.status_tier || 'Audit Score'}
-          badgeText={overview?.percentile ? `Top ${Math.max(1, Math.round(100 - overview.percentile))}%` : 'Live'}
+          badgeText={
+            overview?.percentile != null
+              ? `Top ${Math.max(1, Math.round(100 - overview.percentile))}%`
+              : `${overview?.data_coverage_pct ?? 0}% Coverage`
+          }
           isPositive={readinessScore >= 60}
           icon={Award}
           iconColor="text-violet-600"
@@ -313,20 +321,27 @@ const DashboardPage = () => {
               </div>
 
               <div className="space-y-4">
-                {criteria.map((item, idx) => (
-                  <div key={idx}>
-                    <div className="flex items-center justify-between text-xs font-medium mb-1">
-                      <span className="text-slate-700">{item.category}</span>
-                      <span className="text-slate-900 font-bold">{Math.round(item.score)}%</span>
+                {criteria.map((item, idx) => {
+                  const hasItemData = item.has_data !== false && item.score !== null && item.score !== undefined;
+                  return (
+                    <div key={idx}>
+                      <div className="flex items-center justify-between text-xs font-medium mb-1">
+                        <span className="text-slate-700">
+                          {item.category} <span className="text-slate-400">({item.weight})</span>
+                        </span>
+                        <span className={hasItemData ? 'text-slate-900 font-bold' : 'text-slate-400 font-medium'}>
+                          {hasItemData ? `${Math.round(item.score)}%` : 'Not Enough Data'}
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${hasItemData ? 'bg-violet-600' : 'bg-slate-200'}`}
+                          style={{ width: `${hasItemData ? item.score : 0}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div
-                        className="bg-violet-600 h-full rounded-full transition-all duration-500"
-                        style={{ width: `${item.score}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

@@ -1,5 +1,5 @@
 import logging
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -19,16 +19,21 @@ logger = logging.getLogger("careerx.readiness")
 
 class ReadinessService:
     """
-    Explainable 5-factor job readiness audit engine backed by PostgreSQL/SQLite:
+    Explainable 5-factor job readiness audit engine backed strictly by actual student data:
       - 35% Technical Skills Alignment
       - 25% Project Experience & Scope
       - 15% Education & Coursework
       - 15% Verified Certifications & Proof
       - 10% Interview Readiness & Practice
+
+    Never injects fake floor points or fabricated peer percentiles.
+    Criteria without real student data are explicitly marked "Not Enough Data" (score=None, contribution=0.0).
     """
 
     @staticmethod
-    def _criterion_status(score: float) -> str:
+    def _criterion_status(score: Optional[float], has_data: bool) -> str:
+        if not has_data or score is None:
+            return "Not Enough Data"
         if score >= 85.0:
             return "Outstanding"
         if score >= 75.0:
@@ -38,7 +43,9 @@ class ReadinessService:
         return "Needs Action"
 
     @staticmethod
-    def _overall_tier(overall: float) -> str:
+    def _overall_tier(overall: float, data_coverage_pct: int) -> str:
+        if data_coverage_pct == 0:
+            return "Not Enough Data"
         if overall >= 80.0:
             return "Job-Ready Tier"
         if overall >= 65.0:
@@ -47,27 +54,19 @@ class ReadinessService:
             return "Developing Tier"
         return "Foundation Building"
 
-    @staticmethod
-    def _estimate_percentile(overall: float) -> float:
-        if overall >= 85.0:
-            return 92.0
-        if overall >= 75.0:
-            return 80.0
-        if overall >= 60.0:
-            return 62.0
-        if overall >= 40.0:
-            return 40.0
-        return 20.0
-
     def calculate_and_persist_readiness(
         self,
         db: Session,
         user: User,
         force_snapshot: bool = False,
     ) -> ReadinessScoreResponse:
-        """Compute live weighted readiness criteria and persist snapshot in career_scores."""
+        """Compute transparent weighted readiness criteria from actual DB records and persist snapshot."""
         overview = skill_gap_service.analyze_and_persist_all_gaps(db, user.id)
-        top_career = overview.ranked_careers[0] if overview.ranked_careers else None
+        top_career = (
+            next((c for c in overview.ranked_careers if c.role_title == overview.top_career_match), None)
+            if overview.top_career_match
+            else None
+        )
 
         latest_resume = (
             db.query(Resume)
@@ -79,63 +78,93 @@ class ReadinessService:
 
         # 1. Technical Skills Alignment (35%)
         if overview.total_student_skills == 0:
-            skills_score = 15.0
-            skills_details = "No technical skills recorded yet. Upload your resume or add skills to compute alignment."
+            skills_has_data = False
+            skills_score: Optional[float] = None
+            skills_details = (
+                "Not enough data: no technical skills recorded yet. "
+                "Upload your resume or add skills to calculate alignment."
+            )
         else:
+            skills_has_data = True
             top_pct = overview.highest_match_percentage
             breadth_bonus = min(10.0, overview.total_student_skills * 1.0)
             skills_score = round(min(100.0, top_pct * 0.9 + breadth_bonus), 1)
             matched_preview = ", ".join(top_career.existing_skills[:4]) if top_career else ""
-            skills_details = (
-                f"{overview.total_student_skills} verified skills; {round(top_pct, 1)}% match for "
-                f"{overview.top_career_match or 'target track'}"
-                + (f" ({matched_preview})." if matched_preview else ".")
-            )
+            if overview.top_career_match:
+                skills_details = (
+                    f"{overview.total_student_skills} skill(s) verified; {round(top_pct, 1)}% match for "
+                    f"{overview.top_career_match}"
+                    + (f" ({matched_preview})." if matched_preview else ".")
+                )
+            else:
+                skills_details = (
+                    f"{overview.total_student_skills} skill(s) recorded, with no matching required "
+                    "skills against current target tracks yet."
+                )
 
         # 2. Project Experience & Scope (25%)
         projects = analysis.get("projects", []) or []
         ai_breakdown = (analysis.get("explainable_score") or {}).get("breakdown") or {}
         if not latest_resume:
-            projects_score = 20.0
-            projects_details = "No resume uploaded yet. Upload a PDF resume containing project descriptions."
+            projects_has_data = False
+            projects_score: Optional[float] = None
+            projects_details = (
+                "Not enough data: no resume uploaded yet. "
+                "Upload a PDF resume containing project descriptions."
+            )
         elif ai_breakdown.get("projects_score") is not None:
+            projects_has_data = True
             projects_score = round(float(ai_breakdown["projects_score"]), 1)
-            projects_details = f"AI-audited across {len(projects)} documented resume project(s)."
-        else:
+            projects_details = f"AI-audited across {len(projects)} documented project(s) in '{latest_resume.filename}'."
+        elif projects:
+            projects_has_data = True
             proj_count = len(projects)
             rich_descriptions = sum(
                 1 for p in projects if len((p.get("description") or "").strip()) >= 30
             )
-            projects_score = round(min(100.0, 30.0 + proj_count * 22.0 + rich_descriptions * 8.0), 1)
+            projects_score = round(min(100.0, proj_count * 25.0 + rich_descriptions * 10.0), 1)
             projects_details = (
-                f"{proj_count} technical project(s) parsed from '{latest_resume.filename}'."
-                if proj_count
-                else f"Resume '{latest_resume.filename}' uploaded; add detailed project bullets to raise score."
+                f"{proj_count} technical project(s) extracted from '{latest_resume.filename}' "
+                f"({rich_descriptions} with detailed descriptions)."
+            )
+        else:
+            projects_has_data = False
+            projects_score = None
+            projects_details = (
+                f"Not enough data: no Projects section found in '{latest_resume.filename}'. "
+                "Add projects with tech stack and measurable outcomes."
             )
 
         # 3. Education & Coursework (15%)
         edu_items = analysis.get("education", []) or []
-        edu_score = 35.0
+        edu_score_val = 0.0
         edu_notes: List[str] = []
         if user.university:
-            edu_score += 20.0
+            edu_score_val += 35.0
             edu_notes.append(user.university)
         if user.major:
-            edu_score += 15.0
+            edu_score_val += 25.0
             edu_notes.append(user.major)
         if user.graduation_year:
-            edu_score += 10.0
+            edu_score_val += 15.0
+            edu_notes.append(f"Class of {user.graduation_year}")
         if edu_items:
-            edu_score += 15.0
+            edu_score_val += 25.0
             degree = edu_items[0].get("degree")
             if degree:
                 edu_notes.append(degree)
-        education_score = round(min(100.0, edu_score), 1)
-        education_details = (
-            "Verified academic profile: " + " • ".join(dict.fromkeys(edu_notes))
-            if edu_notes
-            else "Complete your university, major, and graduation year in Profile settings."
-        )
+
+        if edu_score_val > 0:
+            education_has_data = True
+            education_score: Optional[float] = round(min(100.0, edu_score_val), 1)
+            education_details = "Verified academic data: " + " • ".join(dict.fromkeys(edu_notes))
+        else:
+            education_has_data = False
+            education_score = None
+            education_details = (
+                "Not enough data: add your university, major, and graduation year in Profile "
+                "or upload a resume with an Education section."
+            )
 
         # 4. Verified Certifications & Proof (15%)
         completed_courses = (
@@ -153,17 +182,25 @@ class ReadinessService:
             .filter(ProgressTracking.user_id == user.id, ProgressTracking.status == "Completed")
             .count()
         )
-        certs_score = round(
-            min(
-                100.0,
-                25.0 + completed_courses * 18.0 + in_progress_courses * 8.0 + completed_progress * 10.0,
-            ),
-            1,
-        )
-        certs_details = (
-            f"{completed_courses} recommended course(s) completed, "
-            f"{in_progress_courses} in progress, and {completed_progress} tracked skill milestone(s) mastered."
-        )
+        if completed_courses == 0 and in_progress_courses == 0 and completed_progress == 0:
+            certs_has_data = False
+            certs_score: Optional[float] = None
+            certs_details = (
+                "Not enough data: no completed/in-progress courses or mastered milestones logged yet."
+            )
+        else:
+            certs_has_data = True
+            certs_score = round(
+                min(
+                    100.0,
+                    completed_courses * 25.0 + in_progress_courses * 10.0 + completed_progress * 15.0,
+                ),
+                1,
+            )
+            certs_details = (
+                f"{completed_courses} course(s) completed, "
+                f"{in_progress_courses} in progress, and {completed_progress} milestone(s) mastered."
+            )
 
         # 5. Interview Readiness & Practice (10%)
         interview_results = (
@@ -172,11 +209,16 @@ class ReadinessService:
             .all()
         )
         if not interview_results:
-            interview_score = 20.0
-            interview_details = "No mock interview answers evaluated yet. Practice in AI Interview Prep."
+            interview_has_data = False
+            interview_score: Optional[float] = None
+            interview_details = (
+                "Not enough data: no mock interview answers evaluated yet. "
+                "Practice in AI Interview Prep."
+            )
         else:
+            interview_has_data = True
             scores = [
-                float((r.ai_feedback or {}).get("numeric_score", 7.0))
+                float((r.ai_feedback or {}).get("numeric_score", 0.0))
                 for r in interview_results
             ]
             avg_10 = sum(scores) / len(scores)
@@ -186,65 +228,52 @@ class ReadinessService:
                 f"Evaluated {len(scores)} mock interview answer(s) with {round(avg_10, 1)}/10 average score."
             )
 
+        def _make_item(
+            category: str,
+            weight_pct: int,
+            score: Optional[float],
+            has_data: bool,
+            details: str,
+        ) -> ReadinessCriterionItem:
+            contribution = round((score or 0.0) * (weight_pct / 100.0), 1) if has_data else 0.0
+            return ReadinessCriterionItem(
+                category=category,
+                weight=f"{weight_pct}%",
+                weight_pct=weight_pct,
+                score=score,
+                weighted_contribution=contribution,
+                has_data=has_data,
+                details=details,
+                status=self._criterion_status(score, has_data),
+            )
+
         criteria = [
-            ReadinessCriterionItem(
-                category="Technical Skills Alignment",
-                weight="35%",
-                weight_pct=35,
-                score=skills_score,
-                details=skills_details,
-                status=self._criterion_status(skills_score),
-            ),
-            ReadinessCriterionItem(
-                category="Project Experience & Scope",
-                weight="25%",
-                weight_pct=25,
-                score=projects_score,
-                details=projects_details,
-                status=self._criterion_status(projects_score),
-            ),
-            ReadinessCriterionItem(
-                category="Education & Coursework",
-                weight="15%",
-                weight_pct=15,
-                score=education_score,
-                details=education_details,
-                status=self._criterion_status(education_score),
-            ),
-            ReadinessCriterionItem(
-                category="Verified Certifications & Proof",
-                weight="15%",
-                weight_pct=15,
-                score=certs_score,
-                details=certs_details,
-                status=self._criterion_status(certs_score),
-            ),
-            ReadinessCriterionItem(
-                category="Interview Readiness & Practice",
-                weight="10%",
-                weight_pct=10,
-                score=interview_score,
-                details=interview_details,
-                status=self._criterion_status(interview_score),
-            ),
+            _make_item("Technical Skills Alignment", 35, skills_score, skills_has_data, skills_details),
+            _make_item("Project Experience & Scope", 25, projects_score, projects_has_data, projects_details),
+            _make_item("Education & Coursework", 15, education_score, education_has_data, education_details),
+            _make_item("Verified Certifications & Proof", 15, certs_score, certs_has_data, certs_details),
+            _make_item("Interview Readiness & Practice", 10, interview_score, interview_has_data, interview_details),
         ]
 
-        overall_score = round(
-            skills_score * 0.35
-            + projects_score * 0.25
-            + education_score * 0.15
-            + certs_score * 0.15
-            + interview_score * 0.10,
-            1,
-        )
-        status_tier = self._overall_tier(overall_score)
-        percentile = self._estimate_percentile(overall_score)
+        data_coverage_pct = sum(c.weight_pct for c in criteria if c.has_data)
+        evaluated_criteria_count = sum(1 for c in criteria if c.has_data)
+        overall_score = round(sum(c.weighted_contribution for c in criteria), 1)
+        status_tier = self._overall_tier(overall_score, data_coverage_pct)
+        # Never fabricate peer rankings/percentiles without a real cohort comparison query
+        percentile: Optional[float] = None
 
-        # Identify lowest-scoring criterion for actionable next priority
-        weakest = min(criteria, key=lambda c: c.score)
-        next_priority = (
-            f"Focus on '{weakest.category}' ({weakest.score}%): {weakest.details}"
-        )
+        # Prioritize missing highest-weight criterion first, otherwise lowest-scoring evaluated criterion
+        missing_criteria = [c for c in criteria if not c.has_data]
+        if missing_criteria:
+            target = max(missing_criteria, key=lambda c: c.weight_pct)
+            next_priority = (
+                f"Add data for '{target.category}' ({target.weight} weight): {target.details}"
+            )
+        else:
+            weakest = min(criteria, key=lambda c: c.score if c.score is not None else 0.0)
+            next_priority = (
+                f"Focus on '{weakest.category}' ({weakest.score}%): {weakest.details}"
+            )
 
         breakdown_dict: Dict[str, Any] = {
             "technical": skills_score,
@@ -252,6 +281,7 @@ class ReadinessService:
             "education": education_score,
             "certifications": certs_score,
             "interview": interview_score,
+            "data_coverage_pct": data_coverage_pct,
         }
 
         latest_saved = (
@@ -292,6 +322,9 @@ class ReadinessService:
             overall_score=overall_score,
             status_tier=status_tier,
             percentile=percentile,
+            data_coverage_pct=data_coverage_pct,
+            evaluated_criteria_count=evaluated_criteria_count,
+            total_criteria_count=len(criteria),
             top_target_role=overview.top_career_match,
             next_priority=next_priority,
             criteria=criteria,

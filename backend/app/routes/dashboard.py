@@ -185,6 +185,7 @@ def get_dashboard_overview(
         readiness_score=readiness.overall_score,
         status_tier=readiness.status_tier,
         percentile=readiness.percentile,
+        data_coverage_pct=readiness.data_coverage_pct,
         next_priority=readiness.next_priority,
         criteria=readiness.criteria,
         resume_status=resume_summary,

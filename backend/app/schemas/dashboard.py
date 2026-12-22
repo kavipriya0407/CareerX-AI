@@ -36,7 +36,8 @@ class DashboardOverviewResponse(BaseModel):
     student_id: int
     readiness_score: float
     status_tier: str
-    percentile: float
+    percentile: Optional[float] = None
+    data_coverage_pct: int = 0
     next_priority: str
     criteria: List[ReadinessCriterionItem] = Field(default_factory=list)
     resume_status: DashboardResumeSummary

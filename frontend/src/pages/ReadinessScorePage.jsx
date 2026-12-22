@@ -82,7 +82,11 @@ const ReadinessScorePage = () => {
     );
   }
 
-  const overallScore = Math.round(data?.overall_score || 0);
+  const overallScore = Number(data?.overall_score || 0);
+  const dataCoveragePct = data?.data_coverage_pct ?? 0;
+  const evaluatedCount = data?.evaluated_criteria_count ?? 0;
+  const totalCount = data?.total_criteria_count ?? 5;
+  const hasAnyData = dataCoveragePct > 0;
   const criteriaList = data?.criteria || [];
   const historyList = data?.score_history || [];
 
@@ -113,26 +117,34 @@ const ReadinessScorePage = () => {
       <div className="bg-gradient-to-r from-violet-900 via-navy-950 to-slate-950 rounded-2xl p-8 text-white flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
         <div className="space-y-2 text-center md:text-left">
           <Badge variant="violet" size="sm">
-            Explainable Audit Model • {data?.top_target_role || 'Software Engineering'}
+            Explainable Audit Model • {data?.top_target_role || 'Target Role Pending'}
           </Badge>
           <h3 className="text-3xl font-extrabold tracking-tight">Overall Readiness Score</h3>
           <p className="text-sm text-slate-300 max-w-xl">
-            Evaluated across 5 weighted dimensions using your persisted skills, projects, education, completed courses, and mock interview scores.
+            Weighted across 5 dimensions (35% Skills · 25% Projects · 15% Education · 15% Certifications · 10% Interview) strictly from your real saved data.
           </p>
-          {data?.percentile && (
-            <p className="text-xs text-violet-300 font-semibold pt-1">
-              Estimated Benchmark: Top {Math.max(1, Math.round(100 - data.percentile))}% readiness bracket
-            </p>
-          )}
+          <p className="text-xs text-violet-300 font-semibold pt-1">
+            Data Coverage: {evaluatedCount} / {totalCount} criteria evaluated ({dataCoveragePct}% of total weight)
+          </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 min-w-[180px]">
-          <span className="text-6xl font-black tracking-tight text-white">{overallScore}</span>
-          <span className="text-xs text-violet-300 font-semibold uppercase tracking-wider mt-1">
-            out of 100
-          </span>
+        <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 min-w-[200px]">
+          {hasAnyData ? (
+            <>
+              <span className="text-6xl font-black tracking-tight text-white">
+                {Math.round(overallScore)}
+              </span>
+              <span className="text-xs text-violet-300 font-semibold uppercase tracking-wider mt-1">
+                out of 100
+              </span>
+            </>
+          ) : (
+            <span className="text-lg font-extrabold tracking-tight text-white text-center py-3">
+              Not Enough Data
+            </span>
+          )}
           <span className="mt-3 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-            {data?.status_tier || 'Developing Tier'}
+            {data?.status_tier || 'Not Enough Data'}
           </span>
         </div>
       </div>
@@ -162,45 +174,58 @@ const ReadinessScorePage = () => {
         </h3>
 
         <div className="space-y-6">
-          {criteriaList.map((crit, idx) => (
-            <div key={idx} className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-sm font-bold text-slate-900">{crit.category}</span>
-                  <span className="text-xs font-semibold text-slate-400 bg-white px-2 py-0.5 rounded border border-slate-200">
-                    {crit.weight}
-                  </span>
+          {criteriaList.map((crit, idx) => {
+            const hasCritData = crit.has_data && crit.score !== null && crit.score !== undefined;
+            const contribution = Number(crit.weighted_contribution || 0).toFixed(1);
+            return (
+              <div key={idx} className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-sm font-bold text-slate-900">{crit.category}</span>
+                    <span className="text-xs font-semibold text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+                      Weight: {crit.weight}
+                    </span>
+                    <span className="text-[11px] font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded border border-violet-200">
+                      {hasCritData
+                        ? `${Math.round(crit.score)}% × ${crit.weight} = +${contribution} pts`
+                        : `+0.0 / ${crit.weight_pct} pts`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className={`text-sm font-black ${hasCritData ? 'text-violet-700' : 'text-slate-400'}`}>
+                      {hasCritData ? `${Math.round(crit.score)}%` : 'Not Enough Data'}
+                    </span>
+                    <Badge
+                      variant={
+                        !hasCritData
+                          ? 'default'
+                          : crit.score >= 80
+                          ? 'success'
+                          : crit.score >= 60
+                          ? 'violet'
+                          : 'warning'
+                      }
+                      size="sm"
+                    >
+                      {crit.status}
+                    </Badge>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-black text-violet-700">
-                    {Math.round(crit.score)}%
-                  </span>
-                  <Badge
-                    variant={
-                      crit.score >= 80
-                        ? 'success'
-                        : crit.score >= 70
-                        ? 'violet'
-                        : 'warning'
-                    }
-                    size="sm"
-                  >
-                    {crit.status}
-                  </Badge>
+
+                {/* Progress Bar */}
+                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-2">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      hasCritData ? 'bg-violet-600' : 'bg-slate-300'
+                    }`}
+                    style={{ width: `${hasCritData ? crit.score : 0}%` }}
+                  />
                 </div>
-              </div>
 
-              {/* Progress Bar */}
-              <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-2">
-                <div
-                  className="bg-violet-600 h-full rounded-full transition-all duration-500"
-                  style={{ width: `${crit.score}%` }}
-                />
+                <p className="text-xs text-slate-500">{crit.details}</p>
               </div>
-
-              <p className="text-xs text-slate-500">{crit.details}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 

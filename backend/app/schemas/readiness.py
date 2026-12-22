@@ -8,7 +8,9 @@ class ReadinessCriterionItem(BaseModel):
     category: str
     weight: str
     weight_pct: int
-    score: float
+    score: Optional[float] = None
+    weighted_contribution: float = 0.0
+    has_data: bool = False
     details: str
     status: str
 
@@ -26,14 +28,18 @@ class ReadinessScoreResponse(BaseModel):
     student_id: int
     overall_score: float
     status_tier: str
-    percentile: float
+    percentile: Optional[float] = None
+    data_coverage_pct: int = 0
+    evaluated_criteria_count: int = 0
+    total_criteria_count: int = 5
     top_target_role: Optional[str] = None
     next_priority: str
     criteria: List[ReadinessCriterionItem] = Field(default_factory=list)
     score_history: List[ReadinessHistoryPoint] = Field(default_factory=list)
     last_calculated_at: OptionalISTDatetime = None
     disclaimer: str = (
-        "Diagnostic assessment for student preparation guidance. "
+        "Diagnostic assessment calculated strictly from your available profile, resume, course, and interview data "
+        "(weights: 35% / 25% / 15% / 15% / 10%). No peer rankings or placeholder points are fabricated. "
         "Does not guarantee employment outcomes."
     )
 
