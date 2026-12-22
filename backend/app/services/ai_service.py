@@ -159,31 +159,48 @@ class AIService:
             }
 
         try:
-            with httpx.Client(timeout=settings.AI_REQUEST_TIMEOUT_SECONDS or self.timeout) as client:
+            per_attempt_timeout = min(25.0, float(settings.AI_REQUEST_TIMEOUT_SECONDS or self.timeout or 25.0))
+            with httpx.Client(timeout=per_attempt_timeout) as client:
                 candidate_models = []
+                preferred_first = "gemini-3-flash-preview" if model == "gemini-3.8-flash" else model
                 for m in [
-                    model,
+                    preferred_first,
                     "gemini-3-flash-preview",
-                    "gemini-3.8-flash",
                     "gemini-flash-latest",
                     "gemini-3.5-flash",
+                    model,
                 ]:
                     if m and m not in candidate_models:
                         candidate_models.append(m)
 
                 response = None
+                last_timeout = False
                 for idx, candidate_model in enumerate(candidate_models):
                     url = (
                         f"https://generativelanguage.googleapis.com/v1beta/models/"
                         f"{candidate_model}:generateContent?key={api_key}"
                     )
-                    response = client.post(url, json=payload, headers={"Content-Type": "application/json"})
+                    try:
+                        response = client.post(url, json=payload, headers={"Content-Type": "application/json"})
+                        last_timeout = False
+                    except httpx.TimeoutException:
+                        last_timeout = True
+                        if idx < len(candidate_models) - 1:
+                            logger.warning(
+                                f"Gemini model '{candidate_model}' timed out; retrying with '{candidate_models[idx + 1]}'."
+                            )
+                            continue
+                        raise
+
                     if response.status_code in (404, 503) and idx < len(candidate_models) - 1:
                         logger.warning(
                             f"Gemini model '{candidate_model}' returned {response.status_code}; retrying with '{candidate_models[idx + 1]}'."
                         )
                         continue
                     break
+
+                if response is None and last_timeout:
+                    raise httpx.TimeoutException("All candidate Gemini models timed out.")
 
                 if response.status_code == 429:
                     logger.warning("Gemini API rate limit reached.")

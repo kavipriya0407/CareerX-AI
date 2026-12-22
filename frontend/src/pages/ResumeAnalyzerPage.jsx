@@ -377,7 +377,8 @@ const ResumeAnalyzerPage = () => {
                   <span>Resume History</span>
                 </div>
                 <button
-                  onClick={fetchResumeHistory}
+                  type="button"
+                  onClick={() => fetchResumeHistory(false)}
                   disabled={loadingHistory}
                   className="text-slate-400 hover:text-violet-600 transition-colors p-1"
                   title="Refresh history"

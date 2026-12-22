@@ -71,6 +71,7 @@ const CareerAssistantPage = () => {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lastFailedQuery, setLastFailedQuery] = useState(null);
   const [copiedIndex, setCopiedIndex] = useState(null);
   const messagesEndRef = useRef(null);
 
@@ -94,6 +95,7 @@ const CareerAssistantPage = () => {
     }
 
     setError('');
+    setLastFailedQuery(null);
     const userMessage = { role: 'user', content: query, topic: activeTopic };
     const historyPayload = messages.slice(-8).map((m) => ({
       role: m.role,
@@ -136,6 +138,7 @@ const CareerAssistantPage = () => {
       } else if (err?.code === 'ECONNABORTED') {
         msg = 'Request timed out while waiting for Gemini. Please try again.';
       }
+      setLastFailedQuery({ query, topic: activeTopic });
       setError(msg);
     } finally {
       setLoading(false);
@@ -357,9 +360,21 @@ const CareerAssistantPage = () => {
 
         {/* Error Notice */}
         {error && (
-          <div className="mx-5 mb-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
+          <div className="mx-5 mb-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+            {lastFailedQuery && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => sendMessage(lastFailedQuery.query, lastFailedQuery.topic)}
+              >
+                Retry
+              </Button>
+            )}
           </div>
         )}
 

@@ -104,34 +104,41 @@ class ReadinessService:
 
         # 2. Project Experience & Scope (25%)
         projects = analysis.get("projects", []) or []
+        experience = analysis.get("experience", []) or []
         ai_breakdown = (analysis.get("explainable_score") or {}).get("breakdown") or {}
         if not latest_resume:
             projects_has_data = False
             projects_score: Optional[float] = None
             projects_details = (
                 "Not enough data: no resume uploaded yet. "
-                "Upload a PDF resume containing project descriptions."
+                "Upload a PDF resume containing projects or experience."
             )
         elif ai_breakdown.get("projects_score") is not None:
             projects_has_data = True
             projects_score = round(float(ai_breakdown["projects_score"]), 1)
-            projects_details = f"AI-audited across {len(projects)} documented project(s) in '{latest_resume.filename}'."
-        elif projects:
+            projects_details = (
+                f"AI-audited across {len(projects)} project(s) and {len(experience)} experience entry(ies) "
+                f"in '{latest_resume.filename}'."
+            )
+        elif projects or experience:
             projects_has_data = True
             proj_count = len(projects)
+            exp_count = len(experience)
             rich_descriptions = sum(
                 1 for p in projects if len((p.get("description") or "").strip()) >= 30
             )
-            projects_score = round(min(100.0, proj_count * 25.0 + rich_descriptions * 10.0), 1)
+            projects_score = round(
+                min(100.0, proj_count * 25.0 + exp_count * 20.0 + rich_descriptions * 10.0),
+                1,
+            )
             projects_details = (
-                f"{proj_count} technical project(s) extracted from '{latest_resume.filename}' "
-                f"({rich_descriptions} with detailed descriptions)."
+                f"{proj_count} project(s) and {exp_count} experience entry(ies) extracted from '{latest_resume.filename}'."
             )
         else:
             projects_has_data = False
             projects_score = None
             projects_details = (
-                f"Not enough data: no Projects section found in '{latest_resume.filename}'. "
+                f"Not enough data: no Projects or Experience section found in '{latest_resume.filename}'. "
                 "Add projects with tech stack and measurable outcomes."
             )
 

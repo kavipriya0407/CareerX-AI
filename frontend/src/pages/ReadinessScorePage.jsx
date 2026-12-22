@@ -128,14 +128,14 @@ const ReadinessScorePage = () => {
           </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 min-w-[200px]">
+        <div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 min-w-[210px]">
           {hasAnyData ? (
             <>
               <span className="text-6xl font-black tracking-tight text-white">
                 {Math.round(overallScore)}
               </span>
               <span className="text-xs text-violet-300 font-semibold uppercase tracking-wider mt-1">
-                out of 100
+                out of 100 pts ({dataCoveragePct}% evaluated)
               </span>
             </>
           ) : (

@@ -290,7 +290,7 @@ const InterviewPrepPage = () => {
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{error}</span>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchSession}>
+          <Button variant="outline" size="sm" onClick={() => fetchSession(selectedRole)}>
             Retry
           </Button>
         </div>

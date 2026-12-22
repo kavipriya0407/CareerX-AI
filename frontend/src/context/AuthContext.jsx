@@ -74,7 +74,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        const response = await api.get('/auth/me');
+        const response = await api.get('/auth/me', { timeout: 15000 });
         setUser(response.data);
       } catch (err) {
         // If 401 or token expired, clean up session

@@ -34,7 +34,7 @@ const Header = ({ title, subtitle, onMenuClick }) => {
     setLoadingNotifications(true);
     setNotifError('');
     try {
-      const res = await api.get('/notifications');
+      const res = await api.get('/notifications', { timeout: 15000 });
       // Prevent stale response from an earlier logged-in student overwriting current user's panel
       if (activeUserIdRef.current !== requestUserId) return;
       if (res.data?.student_id && res.data.student_id !== requestUserId) return;

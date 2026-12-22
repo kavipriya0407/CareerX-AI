@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # AI Configuration
     LLM_PROVIDER: str = "gemini"  # "gemini" or "openai"
     AI_API_KEY: str = ""
-    AI_MODEL_NAME: str = "gemini-3.8-flash"
+    AI_MODEL_NAME: str = "gemini-3-flash-preview"
     AI_API_BASE_URL: str = ""
     AI_REQUEST_TIMEOUT_SECONDS: float = 45.0
 
