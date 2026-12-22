@@ -153,13 +153,14 @@ class ReadinessService:
 
         edu_score_val = 0.0
         edu_notes: List[str] = []
+        has_core_academic = bool(effective_university or effective_major or edu_items)
         if effective_university:
             edu_score_val += 35.0
             edu_notes.append(str(effective_university))
         if effective_major:
             edu_score_val += 25.0
             edu_notes.append(str(effective_major))
-        if effective_grad_year:
+        if has_core_academic and effective_grad_year:
             edu_score_val += 15.0
             edu_notes.append(f"Class of {effective_grad_year}")
         if edu_items:

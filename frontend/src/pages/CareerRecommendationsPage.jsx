@@ -84,40 +84,48 @@ const CareerRecommendationsPage = () => {
   const totalSkills = data?.total_student_skills || 0;
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            Career Recommendations & Pathway Explorer
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Personalized career tracks ranked dynamically from your verified skills and latest resume diagnostics.
-          </p>
-        </div>
+    <div className="space-y-7">
+      {/* Purple Hero Banner */}
+      <div className="bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-[#5420D6]/20 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="p-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <Compass className="w-7 h-7 text-violet-100" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Career Explorer &amp; Role Pathways
+              </h2>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
+                Personalized career tracks ranked dynamically from your verified skills and latest resume diagnostics.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchRecommendations(true)}
-            loading={refreshing}
-            icon={RefreshCw}
-          >
-            Refresh Matches
-          </Button>
-          <Link to="/skill-gaps">
-            <Button variant="primary" size="sm" icon={Target}>
-              Manage Skills
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => fetchRecommendations(true)}
+              loading={refreshing}
+              icon={RefreshCw}
+            >
+              Refresh Matches
             </Button>
-          </Link>
+            <Link to="/skill-gaps">
+              <Button variant="glass" size="sm" icon={Target} className="bg-white text-[#5420D6] hover:bg-violet-50 border-white">
+                Manage Skills
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* Personalized Summary Banner */}
       {data && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="p-5 bg-gradient-to-br from-violet-600 to-indigo-700 text-white border-0 shadow-md">
+          <Card className="p-5 bg-gradient-to-br from-[#5420D6] to-[#4361EE] text-white border-0 shadow-md">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-violet-100 uppercase tracking-wider">
                 Best Career Fit
@@ -149,7 +157,7 @@ const CareerRecommendationsPage = () => {
             </p>
           </Card>
 
-          <Card className="p-5 bg-white border border-slate-200">
+          <Card className="p-5 bg-white border border-violet-100">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Tracks Evaluated
@@ -158,7 +166,7 @@ const CareerRecommendationsPage = () => {
             </div>
             <p className="text-2xl font-black text-slate-900 mt-2">{recommendations.length}</p>
             <p className="text-xs text-slate-500 mt-1">
-              Ranked live against database role benchmarks
+              Career roles evaluated against your skills
             </p>
           </Card>
         </div>

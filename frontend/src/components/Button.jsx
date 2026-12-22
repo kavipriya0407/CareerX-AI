@@ -16,7 +16,7 @@ const Button = ({
   const baseStyles = 'inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed';
 
   const variants = {
-    primary: 'bg-gradient-to-r from-[#7C3AED] to-[#5B21B6] hover:from-[#6D28D9] hover:to-[#4C1D95] text-white shadow-md shadow-violet-500/20 hover:shadow-lg hover:shadow-violet-500/25 focus:ring-violet-500 active:scale-[0.98]',
+    primary: 'bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] hover:from-[#4919BF] hover:to-[#3A56D4] text-white shadow-md shadow-[#5420D6]/25 hover:shadow-lg hover:shadow-[#792EFF]/30 focus:ring-[#792EFF] active:scale-[0.98]',
     secondary: 'bg-[#14133B] hover:bg-[#1E1B4B] text-white shadow-sm focus:ring-slate-700 active:scale-[0.98]',
     outline: 'border border-violet-200 hover:border-violet-400 bg-white text-slate-700 hover:bg-violet-50/60 focus:ring-violet-500',
     ghost: 'text-slate-600 hover:text-violet-700 hover:bg-violet-50 focus:ring-violet-300',

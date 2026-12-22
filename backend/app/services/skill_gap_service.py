@@ -217,15 +217,23 @@ class SkillGapService:
     def get_candidate_skills(self, db: Session, user_id: int) -> Set[str]:
         """
         Retrieve unified set of candidate skills from both the candidate's skills table
-        and their latest parsed/analyzed resume.
+        and their latest parsed/analyzed resume, auto-syncing missing resume skills.
         """
         candidate_skills: Set[str] = set()
+        seen_lower: Set[str] = set()
+
+        def _add_skill(raw: str) -> None:
+            clean = raw.strip()
+            if clean and clean.lower() not in seen_lower:
+                seen_lower.add(clean.lower())
+                candidate_skills.add(clean)
 
         # 1. From skills table
         db_skills = db.query(Skill).filter(Skill.user_id == user_id).all()
+        db_skill_lower = {s.name.strip().lower() for s in db_skills if s.name and s.name.strip()}
         for s in db_skills:
             if s.name:
-                candidate_skills.add(s.name.strip())
+                _add_skill(s.name)
 
         # 2. From latest resume structured analysis
         latest_resume = (
@@ -236,16 +244,47 @@ class SkillGapService:
         )
         if latest_resume and latest_resume.structured_analysis:
             analysis = latest_resume.structured_analysis
-            tech = analysis.get("technical_skills", []) or []
+            tech = analysis.get("technical_skills", []) or analysis.get("skills", []) or []
             soft = analysis.get("soft_skills", []) or []
-            for item in tech + soft:
+            added_to_db = False
+            for item in tech:
                 if isinstance(item, str) and item.strip():
-                    candidate_skills.add(item.strip())
+                    clean = item.strip()
+                    _add_skill(clean)
+                    if clean.lower() not in db_skill_lower:
+                        db.add(Skill(
+                            user_id=user_id,
+                            name=clean,
+                            category="Technical",
+                            proficiency="Extracted from Resume",
+                            is_verified=True,
+                        ))
+                        db_skill_lower.add(clean.lower())
+                        added_to_db = True
+            for item in soft:
+                if isinstance(item, str) and item.strip():
+                    clean = item.strip()
+                    _add_skill(clean)
+                    if clean.lower() not in db_skill_lower:
+                        db.add(Skill(
+                            user_id=user_id,
+                            name=clean,
+                            category="Soft Skill",
+                            proficiency="Extracted from Resume",
+                            is_verified=True,
+                        ))
+                        db_skill_lower.add(clean.lower())
+                        added_to_db = True
             for proj in (analysis.get("projects") or []):
                 if isinstance(proj, dict):
                     for tech_item in (proj.get("technologies") or []):
                         if isinstance(tech_item, str) and tech_item.strip():
-                            candidate_skills.add(tech_item.strip())
+                            _add_skill(tech_item)
+            if added_to_db:
+                try:
+                    db.commit()
+                except Exception:
+                    db.rollback()
 
         return candidate_skills
 

@@ -133,32 +133,40 @@ const CourseRecommendationsPage = () => {
   const inProgressCount = courses.filter((c) => c.status === 'In Progress').length;
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            Courses, Certifications & Learning Roadmaps
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Verified learning materials prioritized to close your exact skill gaps. Progress is saved to your account.
-          </p>
-        </div>
+    <div className="space-y-7">
+      {/* Purple Hero Banner */}
+      <div className="bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-[#5420D6]/20 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="p-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <GraduationCap className="w-7 h-7 text-violet-100" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Learning Roadmap &amp; Certifications
+              </h2>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
+                Verified learning materials prioritized to close your exact skill gaps. Progress is saved to your account.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchCourses(roleSlug)}
-            icon={RefreshCw}
-          >
-            Refresh
-          </Button>
-          <Link to="/career-recommendations">
-            <Button variant="ghost" size="sm">
-              Career Matches
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => fetchCourses(roleSlug)}
+              icon={RefreshCw}
+            >
+              Refresh
             </Button>
-          </Link>
+            <Link to="/career-recommendations">
+              <Button variant="glass" size="sm" className="bg-white text-[#5420D6] hover:bg-violet-50 border-white">
+                Career Matches
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 

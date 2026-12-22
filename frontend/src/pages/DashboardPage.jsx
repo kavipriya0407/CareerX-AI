@@ -113,13 +113,14 @@ const DashboardPage = () => {
   const firstName = user?.full_name ? user.full_name.split(' ')[0] : 'Student';
   const ringRadius = 56;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringProgress = dataCoveragePct > 0 ? Math.min(100, Math.max(0, readinessScore)) : 0;
+  const hasCalculatedReadiness = Boolean(resumeStatus.has_resume) && dataCoveragePct > 0;
+  const ringProgress = hasCalculatedReadiness ? Math.min(100, Math.max(0, readinessScore)) : 0;
   const ringDashOffset = ringCircumference * (1 - ringProgress / 100);
 
   return (
     <div className="space-y-6">
       {/* 1. Purple Welcome Banner */}
-      <div className="bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#7C3AED] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-violet-900/15 relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-[#5420D6]/20 relative overflow-hidden">
         <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-white/10 to-transparent pointer-events-none" />
         <div className="absolute -right-8 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
 
@@ -130,7 +131,7 @@ const DashboardPage = () => {
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                Welcome back, {firstName}! 👋
+                Welcome back, {firstName}
               </h2>
               <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
                 {[
@@ -175,9 +176,9 @@ const DashboardPage = () => {
 
         <StatCard
           title="Readiness Score"
-          value={dataCoveragePct > 0 ? `${readinessScore} / 100` : 'Not Enough Data'}
-          subtitle={overview?.status_tier || 'Audit Score'}
-          badgeText={`${dataCoveragePct}% Coverage`}
+          value={hasCalculatedReadiness ? `${readinessScore} / 100` : 'Not Calculated'}
+          subtitle={hasCalculatedReadiness ? (overview?.status_tier || 'Audit Score') : 'Upload a resume to calculate'}
+          badgeText={hasCalculatedReadiness ? `${dataCoveragePct}% Coverage` : 'Resume Required'}
           isPositive={readinessScore >= 60}
           icon={Trophy}
           iconColor="text-amber-600"
@@ -247,19 +248,19 @@ const DashboardPage = () => {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl font-black text-[#14133B]">
-                {dataCoveragePct > 0 ? `${readinessScore}%` : '—'}
+              <span className="text-2xl font-black text-[#14133B]">
+                {hasCalculatedReadiness ? `${readinessScore}%` : '—'}
               </span>
             </div>
           </div>
 
           <p className="text-sm font-bold text-slate-900 mt-2">
-            {dataCoveragePct > 0 ? overview?.status_tier || 'On Track!' : 'Not Enough Data'}
+            {hasCalculatedReadiness ? overview?.status_tier || 'On Track!' : 'Not Calculated'}
           </p>
           <p className="text-xs text-slate-500 mt-1 max-w-xs">
-            {dataCoveragePct > 0
+            {hasCalculatedReadiness
               ? 'Keep going to reach your dream job!'
-              : 'Upload your resume or complete your profile to unlock your live readiness score.'}
+              : 'Upload your resume to unlock your live career readiness score.'}
           </p>
         </Card>
 

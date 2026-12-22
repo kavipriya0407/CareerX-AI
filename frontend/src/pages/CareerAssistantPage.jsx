@@ -163,7 +163,7 @@ const CareerAssistantPage = () => {
   return (
     <div className="space-y-6">
       {/* Purple AI Robot Hero Banner */}
-      <div className="bg-gradient-to-r from-[#4C1D95] via-[#6D28D9] to-[#7C3AED] rounded-2xl px-6 py-5 sm:px-8 sm:py-6 text-white shadow-xl shadow-violet-900/15 relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] rounded-2xl px-6 py-5 sm:px-8 sm:py-6 text-white shadow-xl shadow-[#5420D6]/20 relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 w-52 h-52 rounded-full bg-white/10 blur-2xl pointer-events-none" />
         <div className="flex flex-col sm:flex-row items-center justify-between gap-5 relative z-10">
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
@@ -233,7 +233,7 @@ const CareerAssistantPage = () => {
                 </div>
                 <div className="bg-white border border-violet-100 rounded-2xl rounded-tl-sm px-4 py-3.5 shadow-sm">
                   <p className="text-sm font-bold text-slate-900">
-                    Hi {firstName}! 👋
+                    Hi {firstName}
                   </p>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                     I&apos;m your AI Career Assistant. Ask me anything about your career journey, coding concepts, SQL queries, or placement prep!

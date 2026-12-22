@@ -238,49 +238,55 @@ const InterviewPrepPage = () => {
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header & Generator Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              AI Interview Preparation & Answer Evaluation
-            </h2>
-            <Badge
-              variant={sessionMeta.generation_mode === 'llm' ? 'violet' : 'default'}
-              size="sm"
-            >
-              {sessionMeta.generation_mode === 'llm' ? 'Live LLM Mode' : 'Resume-Based Engine'}
-            </Badge>
+    <div className="space-y-7">
+      {/* Purple Hero Banner */}
+      <div className="bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-[#5420D6]/20 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="p-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <Sparkles className="w-7 h-7 text-violet-100" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  AI Interview Preparation
+                </h2>
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-violet-100">
+                  {sessionMeta.generation_mode === 'llm' ? 'Live LLM Mode' : 'Resume-Based Engine'}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
+                Practice technical, project deep-dive, and HR questions tailored to{' '}
+                <strong>{sessionMeta.role_track || 'your target role'}</strong>. Evaluations persist to your readiness score.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-slate-500 mt-1">
-            Practice technical, project deep-dive, and HR questions tailored to{' '}
-            <strong>{sessionMeta.role_track || 'your target role'}</strong>. Evaluations persist to your readiness score.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={selectedRole}
-            onChange={(e) => handleRoleChange(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-          >
-            {ROLE_OPTIONS.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <select
+              value={selectedRole}
+              onChange={(e) => handleRoleChange(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-white/30 text-xs font-semibold bg-white/15 text-white backdrop-blur-md focus:outline-none focus:ring-2 focus:ring-white/60 [&>option]:text-slate-900"
+            >
+              {ROLE_OPTIONS.map((role) => (
+                <option key={role} value={role}>
+                  {role}
+                </option>
+              ))}
+            </select>
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleGenerateNew}
-            loading={generating}
-            icon={RefreshCw}
-          >
-            Generate Questions
-          </Button>
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={handleGenerateNew}
+              loading={generating}
+              icon={RefreshCw}
+              className="bg-white text-[#5420D6] hover:bg-violet-50 border-white"
+            >
+              Generate Questions
+            </Button>
+          </div>
         </div>
       </div>
 

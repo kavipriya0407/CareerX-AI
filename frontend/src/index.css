@@ -7,7 +7,7 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-[#F7F6FC] text-slate-900 font-sans antialiased;
+    @apply bg-[#F7F4FF] text-slate-900 font-sans antialiased;
   }
 }
 

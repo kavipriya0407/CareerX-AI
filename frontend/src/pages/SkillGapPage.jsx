@@ -140,37 +140,45 @@ const SkillGapPage = () => {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <Target className="w-7 h-7 text-violet-600" />
-            AI-Powered Skill Gap Analysis
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Compare your verified resume and profile skills against industry benchmarks across 7 premier tech career roles.
-          </p>
-        </div>
+    <div className="space-y-7">
+      {/* Purple Hero Banner */}
+      <div className="bg-gradient-to-r from-[#5420D6] via-[#792EFF] to-[#4361EE] rounded-2xl p-6 sm:p-7 text-white shadow-xl shadow-[#5420D6]/20 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-13 h-13 p-3 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <Target className="w-7 h-7 text-violet-100" />
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                AI-Powered Skill Gap Analysis
+              </h2>
+              <p className="text-xs sm:text-sm text-violet-100 mt-1 max-w-xl">
+                Compare your verified resume and profile skills against industry benchmarks across 7 premier tech career roles.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            loading={recalculating}
-            onClick={handleRecalculate}
-            icon={RefreshCw}
-          >
-            Recalculate Gaps
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsAddingSkill(!isAddingSkill)}
-            icon={Plus}
-          >
-            Add Skill
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="glass"
+              size="sm"
+              loading={recalculating}
+              onClick={handleRecalculate}
+              icon={RefreshCw}
+            >
+              Recalculate Gaps
+            </Button>
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => setIsAddingSkill(!isAddingSkill)}
+              icon={Plus}
+              className="bg-white text-[#5420D6] hover:bg-violet-50 border-white"
+            >
+              Add Skill
+            </Button>
+          </div>
         </div>
       </div>
 
