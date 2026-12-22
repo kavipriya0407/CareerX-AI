@@ -72,7 +72,7 @@ class ReadinessService:
         latest_resume = (
             db.query(Resume)
             .filter(Resume.user_id == user.id)
-            .order_by(Resume.created_at.desc())
+            .order_by(Resume.created_at.desc(), Resume.id.desc())
             .first()
         )
         analysis = (latest_resume.structured_analysis or {}) if latest_resume else {}
@@ -107,6 +107,7 @@ class ReadinessService:
         projects = analysis.get("projects", []) or []
         experience = analysis.get("experience", []) or []
         ai_breakdown = (analysis.get("explainable_score") or {}).get("breakdown") or {}
+        ai_projects_score = ai_breakdown.get("projects_score")
         if not latest_resume:
             projects_has_data = False
             projects_score: Optional[float] = None
@@ -114,9 +115,9 @@ class ReadinessService:
                 "Not enough data: no resume uploaded yet. "
                 "Upload a PDF resume containing projects or experience."
             )
-        elif ai_breakdown.get("projects_score") is not None:
+        elif ai_projects_score is not None and float(ai_projects_score) > 0:
             projects_has_data = True
-            projects_score = round(float(ai_breakdown["projects_score"]), 1)
+            projects_score = round(min(100.0, float(ai_projects_score)), 1)
             projects_details = (
                 f"AI-audited across {len(projects)} project(s) and {len(experience)} experience entry(ies) "
                 f"in '{latest_resume.filename}'."
@@ -126,7 +127,7 @@ class ReadinessService:
             proj_count = len(projects)
             exp_count = len(experience)
             rich_descriptions = sum(
-                1 for p in projects if len((p.get("description") or "").strip()) >= 30
+                1 for p in projects if isinstance(p, dict) and len((p.get("description") or "").strip()) >= 30
             )
             projects_score = round(
                 min(100.0, proj_count * 25.0 + exp_count * 20.0 + rich_descriptions * 10.0),
@@ -145,22 +146,27 @@ class ReadinessService:
 
         # 3. Education & Coursework (15%)
         edu_items = analysis.get("education", []) or []
+        first_edu = edu_items[0] if edu_items and isinstance(edu_items[0], dict) else {}
+        effective_university = user.university or first_edu.get("institution")
+        effective_major = user.major or first_edu.get("degree")
+        effective_grad_year = user.graduation_year or first_edu.get("graduation_year")
+
         edu_score_val = 0.0
         edu_notes: List[str] = []
-        if user.university:
+        if effective_university:
             edu_score_val += 35.0
-            edu_notes.append(user.university)
-        if user.major:
+            edu_notes.append(str(effective_university))
+        if effective_major:
             edu_score_val += 25.0
-            edu_notes.append(user.major)
-        if user.graduation_year:
+            edu_notes.append(str(effective_major))
+        if effective_grad_year:
             edu_score_val += 15.0
-            edu_notes.append(f"Class of {user.graduation_year}")
+            edu_notes.append(f"Class of {effective_grad_year}")
         if edu_items:
             edu_score_val += 25.0
-            degree = edu_items[0].get("degree")
+            degree = first_edu.get("degree")
             if degree:
-                edu_notes.append(degree)
+                edu_notes.append(str(degree))
 
         if edu_score_val > 0:
             education_has_data = True

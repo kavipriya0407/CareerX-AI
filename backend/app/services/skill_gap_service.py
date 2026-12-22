@@ -231,16 +231,21 @@ class SkillGapService:
         latest_resume = (
             db.query(Resume)
             .filter(Resume.user_id == user_id)
-            .order_by(Resume.created_at.desc())
+            .order_by(Resume.created_at.desc(), Resume.id.desc())
             .first()
         )
         if latest_resume and latest_resume.structured_analysis:
             analysis = latest_resume.structured_analysis
-            tech = analysis.get("technical_skills", [])
-            soft = analysis.get("soft_skills", [])
+            tech = analysis.get("technical_skills", []) or []
+            soft = analysis.get("soft_skills", []) or []
             for item in tech + soft:
                 if isinstance(item, str) and item.strip():
                     candidate_skills.add(item.strip())
+            for proj in (analysis.get("projects") or []):
+                if isinstance(proj, dict):
+                    for tech_item in (proj.get("technologies") or []):
+                        if isinstance(tech_item, str) and tech_item.strip():
+                            candidate_skills.add(tech_item.strip())
 
         return candidate_skills
 

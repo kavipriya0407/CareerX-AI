@@ -535,6 +535,75 @@ def test_readiness_progress_and_dashboard_integration():
         teardown_test_db()
 
 
+def test_readiness_consistency_and_resume_education_project_sync():
+    """Verify readiness score never drops due to resume education fallback or zeroed AI projects_score, and stays consistent across refreshes."""
+    teardown_test_db()
+    setup_test_db()
+    db = TestingSessionLocal()
+    try:
+        user = User(
+            full_name="Consistent Student",
+            email="consistent.student@university.edu",
+            hashed_password=get_password_hash("StrongPass123!"),
+            university=None,
+            major=None,
+            graduation_year=2027,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        db.add(
+            Resume(
+                user_id=user.id,
+                filename="consistent_resume.pdf",
+                file_size=8500,
+                extracted_text="B.Tech AI & Data Science Anna University 2027 Python FastAPI React",
+                structured_analysis={
+                    "technical_skills": ["Python"],
+                    "education": [
+                        {
+                            "degree": "B.Tech AI & Data Science",
+                            "institution": "Anna University",
+                            "graduation_year": "2027",
+                        }
+                    ],
+                    "projects": [
+                        {
+                            "title": "Smart Placement Engine",
+                            "technologies": ["FastAPI", "PostgreSQL", "Docker"],
+                            "description": "Built REST APIs and containerized placement analytics pipeline.",
+                        }
+                    ],
+                    "explainable_score": {
+                        "overall_score": 72.0,
+                        "rating_category": "Developing",
+                        "breakdown": {"projects_score": 0.0},
+                    },
+                },
+                readiness_score=72.0,
+            )
+        )
+        db.commit()
+
+        first = get_readiness_score(current_user=user, db=db)
+        refreshed = get_readiness_score(current_user=user, db=db)
+        dash = get_dashboard_overview(current_user=user, db=db)
+
+        assert first.overall_score > 10.0, f"Expected real score > 10, got {first.overall_score}"
+        assert refreshed.overall_score == first.overall_score
+        assert dash.readiness_score == first.overall_score
+
+        edu_crit = next(c for c in first.criteria if c.category == "Education & Coursework")
+        proj_crit = next(c for c in first.criteria if c.category == "Project Experience & Scope")
+        assert edu_crit.score == 100.0
+        assert proj_crit.score is not None and proj_crit.score > 0.0
+        print("PASS: test_readiness_consistency_and_resume_education_project_sync")
+    finally:
+        db.close()
+        teardown_test_db()
+
+
 def run_all_tests():
     print("============================================================")
     print("Starting Phase 6 Integration Test Suite")
@@ -543,6 +612,7 @@ def run_all_tests():
     test_ai_service_interview_generation_and_evaluation()
     test_interview_routes_db_persistence_and_isolation()
     test_readiness_progress_and_dashboard_integration()
+    test_readiness_consistency_and_resume_education_project_sync()
     print("============================================================")
     print(">>> ALL PHASE 6 INTEGRATION TESTS PASSED 100%! <<<")
     print("============================================================")

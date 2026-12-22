@@ -262,6 +262,8 @@ def update_profile(
     try:
         db.commit()
         db.refresh(current_user)
+        from app.services.readiness_service import readiness_service
+        readiness_service.calculate_and_persist_readiness(db, current_user)
         notification_service.create_notification(
             db=db,
             user_id=current_user.id,

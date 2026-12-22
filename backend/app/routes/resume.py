@@ -12,6 +12,7 @@ from app.utils.dependencies import get_current_user
 from app.services.resume_parser import resume_parser
 from app.services.ai_service import ai_service
 from app.services.skill_gap_service import skill_gap_service
+from app.services.readiness_service import readiness_service
 from app.services.notification_service import notification_service
 from app.services.pdf_builder import build_ats_resume_pdf
 from app.schemas.resume import (
@@ -254,6 +255,7 @@ def upload_resume(
     tech_skills = structured_data.get("technical_skills", [])
     soft_skills = structured_data.get("soft_skills", [])
     _sync_skills_to_user(db, current_user.id, tech_skills, soft_skills)
+    readiness_service.calculate_and_persist_readiness(db, current_user)
 
     notification_service.create_notification(
         db=db,
@@ -321,6 +323,7 @@ def analyze_resume_with_ai(
         ai_result.technical_skills,
         ai_result.soft_skills
     )
+    readiness_service.calculate_and_persist_readiness(db, current_user)
 
     notification_service.create_notification(
         db=db,
@@ -347,7 +350,7 @@ def get_resume_history(
     resumes = (
         db.query(Resume)
         .filter(Resume.user_id == current_user.id)
-        .order_by(Resume.created_at.desc())
+        .order_by(Resume.created_at.desc(), Resume.id.desc())
         .all()
     )
 
