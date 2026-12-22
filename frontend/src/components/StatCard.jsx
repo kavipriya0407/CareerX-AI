@@ -12,9 +12,27 @@ const StatCard = ({
   iconColor = 'text-violet-600',
   iconBg = 'bg-violet-50',
   badgeText,
+  onClick,
+  actionHint,
 }) => {
   return (
-    <Card hover className="p-6">
+    <Card
+      hover
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`p-6 ${onClick ? 'cursor-pointer hover:ring-2 hover:ring-[#792EFF]/35' : ''}`}
+    >
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm font-medium text-slate-500">{title}</p>
@@ -27,6 +45,9 @@ const StatCard = ({
             )}
           </div>
           {subtitle && <p className="text-xs text-slate-400 mt-1">{subtitle}</p>}
+          {actionHint && (
+            <p className="text-[11px] font-semibold text-[#5420D6] mt-2">{actionHint} &rarr;</p>
+          )}
         </div>
         {Icon && (
           <div className={`p-3 rounded-xl ${iconBg} ${iconColor} shadow-sm ring-1 ring-black/5`}>

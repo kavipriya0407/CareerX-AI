@@ -54,3 +54,13 @@ def get_current_user(
         )
 
     return user
+
+
+def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Require ADMIN role for protected administrative endpoints."""
+    if (current_user.role or "STUDENT").upper() != "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator privileges are required to access this resource.",
+        )
+    return current_user

@@ -20,6 +20,8 @@ import ReadinessScorePage from './pages/ReadinessScorePage';
 import ProgressTrackerPage from './pages/ProgressTrackerPage';
 import ProfilePage from './pages/ProfilePage';
 import SettingsPage from './pages/SettingsPage';
+import AdminLoginPage from './pages/AdminLoginPage';
+import AdminDashboardPage from './pages/AdminDashboardPage';
 
 function App() {
   return (
@@ -30,9 +32,15 @@ function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+
+          {/* Admin-Only Protected Portal */}
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/admin" element={<AdminDashboardPage />} />
+          </Route>
 
           {/* Protected Student Dashboard Routes */}
-          <Route element={<ProtectedRoute />}>
+          <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'ADMIN']} />}>
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/resume-analyzer" element={<ResumeAnalyzerPage />} />

@@ -5,6 +5,7 @@ from app.models.career import JobRole, JobRoleSkill, SkillGap, Recommendation, C
 from app.models.interview import InterviewQuestion, InterviewResult
 from app.models.progress import ProgressTracking
 from app.models.notification import Notification
+from app.models.admin import CollegeDirectory, AdminActivityLog, UserFeedback
 
 __all__ = [
     "User",
@@ -19,4 +20,7 @@ __all__ = [
     "InterviewResult",
     "ProgressTracking",
     "Notification",
+    "CollegeDirectory",
+    "AdminActivityLog",
+    "UserFeedback",
 ]

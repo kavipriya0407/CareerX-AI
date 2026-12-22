@@ -111,6 +111,27 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const adminLogin = async (email, password) => {
+    setLoading(true);
+    try {
+      const response = await api.post('/auth/admin/login', {
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      const { access_token, user: userData } = response.data;
+      clearGuestSessionStorage();
+      setToken(access_token);
+      setUser(userData);
+      localStorage.setItem('careerx_token', access_token);
+      localStorage.setItem('careerx_user', JSON.stringify(userData));
+      return { success: true, user: userData };
+    } catch (err) {
+      throw new Error(extractApiErrorMessage(err, 'Administrator authentication failed.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const register = async (userData) => {
     setLoading(true);
     try {
@@ -149,18 +170,24 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const isAuthenticated = Boolean(token && user);
+  const role = isAuthenticated ? (user?.role || 'STUDENT').toUpperCase() : 'GUEST';
+
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
         loading,
+        role,
+        isAdmin: role === 'ADMIN',
         login,
+        adminLogin,
         register,
         logout,
         refreshUser,
         updateProfile,
-        isAuthenticated: Boolean(token && user),
+        isAuthenticated,
       }}
     >
       {children}

@@ -19,6 +19,8 @@ import {
   Play,
   Trophy,
   Rocket,
+  X,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -50,6 +52,33 @@ const DashboardPage = () => {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activeModal, setActiveModal] = useState(null); // 'resume' | 'readiness' | 'skills' | 'gaps'
+  const [modalLoading, setModalLoading] = useState(false);
+  const [modalDetail, setModalDetail] = useState(null);
+
+  const openStatModal = async (type) => {
+    setActiveModal(type);
+    setModalDetail(null);
+    setModalLoading(true);
+    try {
+      if (type === 'resume' && overview?.resume_status?.latest_resume_id) {
+        const res = await api.get(`/resume/${overview.resume_status.latest_resume_id}`);
+        setModalDetail(res.data);
+      } else if (type === 'skills') {
+        const res = await api.get('/skills/my-skills');
+        setModalDetail(res.data || []);
+      } else if (type === 'gaps') {
+        const res = await api.get('/skills/gaps');
+        setModalDetail(res.data);
+      } else if (type === 'readiness') {
+        setModalDetail(overview);
+      }
+    } catch (err) {
+      console.error('Failed to load card detail:', err);
+    } finally {
+      setModalLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchDashboard();
@@ -172,6 +201,8 @@ const DashboardPage = () => {
           icon={FileText}
           iconColor="text-violet-600"
           iconBg="bg-violet-50"
+          onClick={() => openStatModal('resume')}
+          actionHint="View breakdown"
         />
 
         <StatCard
@@ -183,6 +214,8 @@ const DashboardPage = () => {
           icon={Trophy}
           iconColor="text-amber-600"
           iconBg="bg-amber-50"
+          onClick={() => openStatModal('readiness')}
+          actionHint="View 5-factor audit"
         />
 
         <StatCard
@@ -194,6 +227,8 @@ const DashboardPage = () => {
           icon={Target}
           iconColor="text-emerald-600"
           iconBg="bg-emerald-50"
+          onClick={() => openStatModal('skills')}
+          actionHint="Inspect verified skills"
         />
 
         <StatCard
@@ -205,6 +240,8 @@ const DashboardPage = () => {
           icon={AlertTriangle}
           iconColor="text-indigo-600"
           iconBg="bg-indigo-50"
+          onClick={() => openStatModal('gaps')}
+          actionHint="View missing skills"
         />
       </div>
 
@@ -567,6 +604,167 @@ const DashboardPage = () => {
           </Card>
         </div>
       </div>
+
+      {/* Interactive Stat Card Detail Modal */}
+      {activeModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setActiveModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl border border-violet-100 p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-lg font-extrabold text-[#14133B]">
+                {activeModal === 'resume' && 'Resume Score Breakdown'}
+                {activeModal === 'readiness' && 'Career Readiness Audit'}
+                {activeModal === 'skills' && `Verified Skills (${totalSkills})`}
+                {activeModal === 'gaps' && 'Skill Gap & Improvement Plan'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {modalLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-2">
+                <Loader2 className="w-7 h-7 text-[#792EFF] animate-spin" />
+                <p className="text-xs text-slate-500">Fetching live user data...</p>
+              </div>
+            ) : (
+              <>
+                {activeModal === 'resume' && (
+                  modalDetail ? (
+                    <div className="space-y-4 text-xs">
+                      <div className="p-4 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-between">
+                        <div>
+                          <p className="font-bold text-slate-900">{modalDetail.filename}</p>
+                          <p className="text-slate-600 mt-0.5">
+                            {modalDetail.structured_analysis?.explainable_score?.rationale || 'Parsed and scored from your latest resume.'}
+                          </p>
+                        </div>
+                        <span className="text-2xl font-black text-[#5420D6] shrink-0 ml-4">
+                          {Math.round(modalDetail.readiness_score || 0)}%
+                        </span>
+                      </div>
+                      {modalDetail.structured_analysis?.explainable_score?.breakdown && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          {Object.entries(modalDetail.structured_analysis.explainable_score.breakdown).map(([k, v]) => (
+                            <div key={k} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                              <p className="text-[11px] text-slate-500 capitalize">{k.replace('_', ' ')}</p>
+                              <p className="text-base font-black text-slate-900 mt-0.5">{Math.round(Number(v || 0))}%</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex justify-end">
+                        <Link to="/resume-analyzer" onClick={() => setActiveModal(null)}>
+                          <Button size="sm" icon={ArrowRight}>Open Resume Analyzer</Button>
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-6 text-center space-y-3">
+                      <p className="text-sm text-slate-600">No resume uploaded yet.</p>
+                      <Link to="/resume-analyzer" onClick={() => setActiveModal(null)}>
+                        <Button size="sm">Upload PDF Resume</Button>
+                      </Link>
+                    </div>
+                  )
+                )}
+
+                {activeModal === 'readiness' && (
+                  <div className="space-y-3 text-xs">
+                    {criteria.map((c, idx) => (
+                      <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div className="flex items-center justify-between font-bold text-slate-900">
+                          <span>{c.category} ({c.weight})</span>
+                          <span className="text-[#5420D6]">
+                            {c.has_data && c.score != null ? `${Math.round(c.score)}% (+${Number(c.weighted_contribution || 0).toFixed(1)} pts)` : 'Not Enough Data'}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 mt-1">{c.details}</p>
+                      </div>
+                    ))}
+                    <div className="flex justify-end pt-2">
+                      <Link to="/readiness-score" onClick={() => setActiveModal(null)}>
+                        <Button size="sm" icon={ArrowRight}>Open Full Readiness Audit</Button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {activeModal === 'skills' && (
+                  <div className="space-y-4 text-xs">
+                    {Array.isArray(modalDetail) && modalDetail.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {modalDetail.map((sk) => (
+                          <span key={sk.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-50 border border-violet-200 text-[#5420D6] font-semibold">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            {sk.name}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">No skills recorded yet. Upload a resume or add skills manually.</p>
+                    )}
+                    <div className="flex justify-end">
+                      <Link to="/skill-gaps" onClick={() => setActiveModal(null)}>
+                        <Button size="sm" icon={ArrowRight}>Manage Skills</Button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {activeModal === 'gaps' && (
+                  <div className="space-y-4 text-xs">
+                    {modalDetail?.ranked_careers?.length > 0 ? (
+                      (() => {
+                        const topRole = modalDetail.ranked_careers[0];
+                        return (
+                          <>
+                            <div className="p-4 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-between">
+                              <div>
+                                <p className="font-bold text-slate-900">Top Match: {topRole.role_title}</p>
+                                <p className="text-slate-600 mt-0.5">
+                                  Matched {topRole.matched_skills_count} of {topRole.total_required_skills} required skills
+                                </p>
+                              </div>
+                              <span className="text-xl font-black text-[#5420D6]">{Math.round(topRole.match_percentage)}%</span>
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-800 mb-2">Missing Skills to Prioritize:</p>
+                              <div className="flex flex-wrap gap-2">
+                                {(topRole.missing_skills || []).map((ms) => (
+                                  <span key={ms} className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                                    {ms}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()
+                    ) : (
+                      <p className="text-slate-500">Upload a resume to detect role-specific skill gaps.</p>
+                    )}
+                    <div className="flex justify-end">
+                      <Link to="/course-recommendations" onClick={() => setActiveModal(null)}>
+                        <Button size="sm" icon={ArrowRight}>View Recommended Courses</Button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

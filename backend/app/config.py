@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     AI_API_BASE_URL: str = ""
     AI_REQUEST_TIMEOUT_SECONDS: float = 45.0
 
+    # Default Admin Seeding (Override in production .env)
+    ADMIN_EMAIL: str = "admin@careerx.ai"
+    ADMIN_PASSWORD: str = "CareerXAdmin@2026"
+    ADMIN_FULL_NAME: str = "CareerX Administrator"
+
     @property
     def cors_origins_list(self) -> List[str]:
         origins = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

@@ -70,6 +70,7 @@ class UserResponse(BaseModel):
     github_url: Optional[str] = None
     bio: Optional[str] = None
     permanent_address: Optional[str] = None
+    role: str = "STUDENT"
     is_active: bool
     created_at: ISTDatetime
     updated_at: OptionalISTDatetime = None

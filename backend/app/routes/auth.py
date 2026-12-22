@@ -5,8 +5,10 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from typing import Optional, Annotated
 import logging
 
+from pydantic import BaseModel, Field
 from app.database import get_db
 from app.models.user import User
+from app.models.admin import CollegeDirectory, AdminActivityLog
 from app.schemas.user import (
     UserRegisterRequest,
     UserLoginRequest,
@@ -30,16 +32,77 @@ logger = logging.getLogger("careerx.auth")
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+class CustomCollegeRequest(BaseModel):
+    name: str = Field(..., min_length=3, max_length=200)
+    city: Optional[str] = Field(None, max_length=120)
+    state: Optional[str] = Field(None, max_length=120)
+    country: Optional[str] = Field("India", max_length=100)
+
+
 @router.get(
     "/colleges",
-    summary="Search verified colleges and universities for autocomplete"
+    summary="Search India & international colleges and universities for autocomplete"
 )
 def get_verified_colleges(
-    q: Annotated[Optional[str], Query(description="Search query for college or city")] = "",
-    limit: Annotated[int, Query(ge=1, le=25)] = 12,
+    q: Annotated[Optional[str], Query(description="Search query for college, city, state, or country")] = "",
+    country: Annotated[Optional[str], Query(description="Filter by 'all', 'india', or 'international'")] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 15,
+    db: Session = Depends(get_db),
 ):
-    """Return verified college/university suggestions matching the query."""
-    return {"colleges": search_colleges(q or "", limit=limit)}
+    """Return college/university suggestions matching the query and optional country filter."""
+    return {"colleges": search_colleges(q or "", limit=limit, country=country, db=db)}
+
+
+@router.post(
+    "/colleges/custom",
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a custom college or university not listed in the directory"
+)
+def add_custom_college(req: CustomCollegeRequest, db: Session = Depends(get_db)):
+    """Validate and save a student-submitted institution to the directory for admin review."""
+    normalized, err = validate_college_name(req.name, db=db)
+    if err or not normalized:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=err or "Please provide a valid college or university name.",
+        )
+
+    existing = (
+        db.query(CollegeDirectory)
+        .filter(func.lower(CollegeDirectory.name) == normalized.lower())
+        .first()
+    )
+    if existing:
+        return {
+            "id": existing.id,
+            "name": existing.name,
+            "short": existing.short_name or "",
+            "city": existing.city or "",
+            "state": existing.state or "",
+            "country": existing.country or "India",
+            "verified": bool(existing.is_verified),
+        }
+
+    entry = CollegeDirectory(
+        name=normalized,
+        city=(req.city or "").strip() or None,
+        state=(req.state or "").strip() or None,
+        country=(req.country or "India").strip() or "India",
+        institution_type="Custom Submission",
+        is_verified=False,
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return {
+        "id": entry.id,
+        "name": entry.name,
+        "short": entry.short_name or "",
+        "city": entry.city or "",
+        "state": entry.state or "",
+        "country": entry.country or "India",
+        "verified": bool(entry.is_verified),
+    }
 
 @router.post(
     "/register",
@@ -73,7 +136,7 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
         )
 
     # Validate college/university name if provided
-    normalized_university, uni_error = validate_college_name(req.university)
+    normalized_university, uni_error = validate_college_name(req.university, db=db)
     if uni_error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -184,8 +247,8 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
             detail="Your account is deactivated. Please contact support."
         )
 
-    # Generate signed JWT access token with student user ID as subject
-    access_token = create_access_token(subject=user.id)
+    # Generate signed JWT access token with student user ID and role
+    access_token = create_access_token(subject=user.id, role=user.role)
 
     login_time_ist = now_ist().strftime("%d %b %Y, %I:%M %p IST")
     notification_service.create_notification(
@@ -201,6 +264,60 @@ def login(req: UserLoginRequest, db: Session = Depends(get_db)):
         access_token=access_token,
         token_type="bearer",
         user=UserResponse.model_validate(user)
+    )
+
+
+@router.post(
+    "/admin/login",
+    response_model=TokenResponse,
+    summary="Authenticate administrator account and issue Admin JWT token"
+)
+def admin_login(req: UserLoginRequest, db: Session = Depends(get_db)):
+    """Authenticate an ADMIN user. Rejects non-admin accounts with 403 Forbidden."""
+    email = req.email.strip().lower()
+    try:
+        user = db.query(User).filter(func.lower(User.email) == email).first()
+    except OperationalError as e:
+        logger.error(f"Database unavailable during admin login: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection is unavailable. Please verify PostgreSQL DATABASE_URL on the server."
+        )
+
+    if not user or not verify_password(req.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid administrator email or password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if (user.role or "STUDENT").upper() != "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied. Administrator role is required for this portal.",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator account is deactivated.",
+        )
+
+    access_token = create_access_token(subject=user.id, role="ADMIN")
+    db.add(AdminActivityLog(
+        actor_user_id=user.id,
+        actor_email=user.email,
+        action="ADMIN_LOGIN",
+        target_type="User",
+        target_id=str(user.id),
+        details="Administrator signed in via /api/auth/admin/login",
+    ))
+    db.commit()
+
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        user=UserResponse.model_validate(user),
     )
 
 @router.get(

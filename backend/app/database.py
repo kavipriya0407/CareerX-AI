@@ -48,6 +48,7 @@ def ensure_schema_columns(target_engine=None):
                 "github_url": "VARCHAR(300)",
                 "bio": "TEXT",
                 "permanent_address": "TEXT",
+                "role": "VARCHAR(20) NOT NULL DEFAULT 'STUDENT'",
             }
             with eng.begin() as conn:
                 for col_name, col_type in missing_user_cols.items():
@@ -58,6 +59,38 @@ def ensure_schema_columns(target_engine=None):
         logger.warning(f"Schema column check skipped or failed: {e}")
 
 
+def _seed_defaults():
+    """Seed default Admin account (if none exists) and college directory records."""
+    db = SessionLocal()
+    try:
+        from app.models.user import User
+        from app.utils.security import get_password_hash
+        from app.services.college_service import seed_college_directory
+
+        admin_email = (settings.ADMIN_EMAIL or "admin@careerx.ai").strip().lower()
+        existing_admin = db.query(User).filter(User.role == "ADMIN").first()
+        if not existing_admin:
+            existing_by_email = db.query(User).filter(User.email == admin_email).first()
+            if existing_by_email:
+                existing_by_email.role = "ADMIN"
+            else:
+                db.add(User(
+                    full_name=settings.ADMIN_FULL_NAME or "CareerX Administrator",
+                    email=admin_email,
+                    hashed_password=get_password_hash(settings.ADMIN_PASSWORD or "CareerXAdmin@2026"),
+                    role="ADMIN",
+                    is_active=True,
+                ))
+            db.commit()
+
+        seed_college_directory(db)
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"Default seeding skipped: {e}")
+    finally:
+        db.close()
+
+
 def init_db():
     """Initialize all PostgreSQL/SQLAlchemy database tables safely"""
     try:
@@ -65,6 +98,7 @@ def init_db():
         import app.models  # noqa: F401
         Base.metadata.create_all(bind=engine)
         ensure_schema_columns(engine)
+        _seed_defaults()
         logger.info("All CareerX database tables initialized successfully.")
         return True
     except OperationalError as e:

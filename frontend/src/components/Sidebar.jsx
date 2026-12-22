@@ -14,7 +14,8 @@ import {
   Settings,
   LogOut,
   ChevronRight,
-  X
+  X,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -37,7 +38,7 @@ const secondaryItems = [
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -141,6 +142,27 @@ const Sidebar = ({ isOpen, onClose }) => {
               Preferences & Account
             </p>
             <nav className="space-y-1">
+              {isAdmin && (
+                <NavLink
+                  to="/admin"
+                  onClick={() => onClose && onClose()}
+                  className={({ isActive }) =>
+                    `group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#5420D6] to-[#792EFF] text-white shadow-md'
+                        : 'text-amber-300 hover:bg-white/10 hover:text-white'
+                    }`
+                  }
+                >
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Admin Console</span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-bold">
+                    ADMIN
+                  </span>
+                </NavLink>
+              )}
               {secondaryItems.map((item) => {
                 const Icon = item.icon;
                 return (

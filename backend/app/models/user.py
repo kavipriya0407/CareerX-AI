@@ -15,6 +15,7 @@ class User(Base):
     github_url = Column(String(300), nullable=True)
     bio = Column(Text, nullable=True)
     permanent_address = Column(Text, nullable=True)
+    role = Column(String(20), default="STUDENT", nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

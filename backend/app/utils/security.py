@@ -27,19 +27,24 @@ def validate_password_strength(password: str) -> Optional[str]:
         return "Password must not exceed 128 characters."
     return None
 
-def create_access_token(subject: Union[str, int], expires_delta: Optional[timedelta] = None) -> str:
-    """Generate a signed JWT access token for the authenticated user subject."""
+def create_access_token(
+    subject: Union[str, int],
+    expires_delta: Optional[timedelta] = None,
+    role: str = "STUDENT",
+) -> str:
+    """Generate a signed JWT access token for the authenticated user subject and role."""
     now = datetime.now(timezone.utc)
     if expires_delta:
         expire = now + expires_delta
     else:
         expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    
+
     payload: dict[str, Any] = {
         "sub": str(subject),
+        "role": (role or "STUDENT").upper(),
         "iat": now,
         "exp": expire,
-        "type": "access"
+        "type": "access",
     }
 
     encoded_jwt = jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
