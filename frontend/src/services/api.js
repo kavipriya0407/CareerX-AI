@@ -1,5 +1,6 @@
 
 import axios from 'axios';
+import { clearGuestSessionStorage } from '../utils/guestStorage';
 
 const rawApiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api')
   .trim()
@@ -38,6 +39,7 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401 && !isCredentialCheck) {
       localStorage.removeItem('careerx_token');
       localStorage.removeItem('careerx_user');
+      clearGuestSessionStorage();
 
       const path = window.location.pathname;
       if (

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -22,8 +22,11 @@ import Button from './Button';
 import Badge from './Badge';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-
-const GUEST_STORAGE_KEY = 'careerx_guest_resume_v1';
+import {
+  loadGuestSessionAnalysis,
+  purgeStaleGuestStorage,
+  saveGuestSessionAnalysis,
+} from '../utils/guestStorage';
 
 const SAMPLE_ANALYSIS = {
   filename: 'Aarav_Patel_CS_2026.pdf',
@@ -80,27 +83,33 @@ const LOCKED_UNLOCK_ITEMS = [
   },
 ];
 
-const loadStoredGuestAnalysis = () => {
-  try {
-    const raw = localStorage.getItem(GUEST_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-};
-
 const GuestSampleSection = () => {
   const { isAuthenticated, user } = useAuth();
   const fileInputRef = useRef(null);
 
-  const [guestResult, setGuestResult] = useState(() => loadStoredGuestAnalysis());
-  const [activeView, setActiveView] = useState(() => (loadStoredGuestAnalysis() ? 'guest' : 'sample'));
+  const [guestResult, setGuestResult] = useState(() => loadGuestSessionAnalysis());
+  const [activeView, setActiveView] = useState(() =>
+    loadGuestSessionAnalysis() ? 'guest' : 'sample'
+  );
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadError, setUploadError] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  const displayedData = activeView === 'guest' && guestResult ? guestResult : SAMPLE_ANALYSIS;
+  // Purge any legacy localStorage guest data on mount and keep session state synced with auth
+  useEffect(() => {
+    purgeStaleGuestStorage();
+    const sessionResult = loadGuestSessionAnalysis();
+    setGuestResult(sessionResult);
+    if (!sessionResult) {
+      setActiveView('sample');
+      setSelectedFile(null);
+      setUploadError('');
+    }
+  }, [isAuthenticated]);
+
+  const displayedData = activeView === 'guest' ? guestResult : SAMPLE_ANALYSIS;
   const isShowingGuest = activeView === 'guest' && Boolean(guestResult);
+  const isShowingEmptyGuest = activeView === 'guest' && !guestResult;
   const hasUsedGuestLimit = Boolean(guestResult);
 
   const validateAndSelectFile = (file) => {
@@ -148,18 +157,26 @@ const GuestSampleSection = () => {
 
     try {
       const response = await api.post('/resume/guest-analyze', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          'Cache-Control': 'no-cache, no-store',
+          Pragma: 'no-cache',
+        },
         timeout: 60000,
       });
 
       const payload = {
         ...response.data,
+        guest_mode: true,
         analyzed_at: new Date().toISOString(),
       };
-      localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(payload));
+      saveGuestSessionAnalysis(payload);
       setGuestResult(payload);
       setActiveView('guest');
       setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     } catch (err) {
       const detail = err?.response?.data?.detail;
       if (detail) {
@@ -174,7 +191,7 @@ const GuestSampleSection = () => {
     }
   };
 
-  const scoreValue = Math.round(displayedData.readiness_score || 0);
+  const scoreValue = Math.round(displayedData?.readiness_score || 0);
 
   return (
     <section id="sample-analysis" className="py-20 bg-white border-b border-slate-100">
@@ -204,7 +221,7 @@ const GuestSampleSection = () => {
                     type="button"
                     onClick={() => setActiveView('sample')}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      !isShowingGuest
+                      activeView === 'sample'
                         ? 'bg-white text-slate-900 shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
@@ -213,32 +230,45 @@ const GuestSampleSection = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => guestResult && setActiveView('guest')}
-                    disabled={!guestResult}
+                    onClick={() => setActiveView('guest')}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      isShowingGuest
+                      activeView === 'guest'
                         ? 'bg-violet-600 text-white shadow-sm'
-                        : guestResult
-                        ? 'text-slate-600 hover:text-slate-900'
-                        : 'text-slate-400 cursor-not-allowed'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Your Guest Result {guestResult ? '(Ready)' : ''}
+                    Guest Resume Analyzer {guestResult ? '(Ready)' : '(Empty)'}
                   </button>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Badge variant={isShowingGuest ? 'success' : 'violet'}>
+                  <Badge variant={isShowingGuest ? 'success' : isShowingEmptyGuest ? 'default' : 'violet'}>
                     {isShowingGuest
                       ? displayedData.analysis_source === 'ai'
                         ? 'Guest AI Diagnostic'
                         : 'Guest PyMuPDF Diagnostic'
+                      : isShowingEmptyGuest
+                      ? 'Ready for 1 Free Scan'
                       : 'Sample Preview'}
                   </Badge>
                 </div>
               </div>
 
-              {/* File + Score Summary Row */}
+              {isShowingEmptyGuest ? (
+                <div className="mt-6 py-12 px-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center">
+                  <div className="w-12 h-12 mx-auto rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center mb-3">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Your Guest Resume Analyzer is Empty
+                  </h3>
+                  <p className="mt-1.5 text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                    Every new visitor starts with a clean slate. Upload one PDF resume on the right to view your readiness score, skills, and AI feedback for this session.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* File + Score Summary Row */}
               <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-gradient-to-br from-violet-950 via-navy-950 to-indigo-950 text-white">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-xs text-violet-300 font-medium">
@@ -371,6 +401,8 @@ const GuestSampleSection = () => {
                     <Button size="sm" variant="primary">Create Free Account</Button>
                   </Link>
                 </div>
+              )}
+                </>
               )}
             </Card>
           </div>

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, status
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional, Annotated
 import logging
@@ -100,11 +100,18 @@ def _run_resume_pipeline(
     response_model=GuestResumeAnalysisResponse,
     summary="Guest Mode basic resume analysis without authentication or persistence"
 )
-def guest_analyze_resume(file: UploadFile = File(...)):
+def guest_analyze_resume(
+    response: Response,
+    file: UploadFile = File(...),
+):
     """
     Analyze a single PDF resume for a guest visitor without login or database persistence.
     Returns basic AI/parser diagnostics and keeps saved history/personalized modules gated behind registration.
     """
+    if response is not None:
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
     _, file_size, raw_text = _extract_validated_pdf(file)
     structured_data, readiness_score, analysis_source = _run_resume_pipeline(
         raw_text, filename=file.filename, trigger_ai=True

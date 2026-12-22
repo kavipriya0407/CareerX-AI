@@ -97,6 +97,7 @@ def run_e2e():
                 files={"file": ("guest_resume.pdf", _generate_pdf_bytes(), "application/pdf")},
             )
             assert guest_res.status_code == 200, guest_res.text
+            assert "no-store" in guest_res.headers.get("cache-control", "")
             guest_payload = guest_res.json()
             assert guest_payload["guest_mode"] is True
             assert guest_payload["readiness_score"] > 0

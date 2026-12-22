@@ -1,7 +1,7 @@
 import os
 import sys
 import io
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException, Response, UploadFile
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -272,7 +272,9 @@ def test_guest_resume_analysis_without_auth():
     with patch("app.routes.resume.ai_service.is_configured", return_value=True), patch(
         "app.routes.resume.ai_service.analyze_resume_text", return_value=mock_ai
     ):
+        resp = Response()
         res = guest_analyze_resume(
+            response=resp,
             file=UploadFile(file=io.BytesIO(pdf_bytes), filename="guest_cv.pdf")
         )
         assert res.guest_mode is True
@@ -282,10 +284,12 @@ def test_guest_resume_analysis_without_auth():
         assert res.rating_category == "Competitive"
         assert len(res.education) == 1
         assert "Python" in res.technical_skills
+        assert "no-store" in resp.headers.get("Cache-Control", "")
 
     # 2. Verify local parser fallback when AI is unconfigured
     with patch("app.routes.resume.ai_service.is_configured", return_value=False):
         res_local = guest_analyze_resume(
+            response=Response(),
             file=UploadFile(file=io.BytesIO(pdf_bytes), filename="guest_local.pdf")
         )
         assert res_local.guest_mode is True
@@ -295,7 +299,10 @@ def test_guest_resume_analysis_without_auth():
 
     # 3. Verify non-PDF rejection
     try:
-        guest_analyze_resume(file=UploadFile(file=io.BytesIO(b"hello"), filename="notes.txt"))
+        guest_analyze_resume(
+            response=Response(),
+            file=UploadFile(file=io.BytesIO(b"hello"), filename="notes.txt"),
+        )
         assert False, "Non-PDF upload must fail with 400"
     except HTTPException as e:
         assert e.status_code == 400

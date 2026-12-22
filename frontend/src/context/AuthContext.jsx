@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
+import {
+  clearGuestSessionStorage,
+  purgeStaleGuestStorage,
+} from '../utils/guestStorage';
 
 const AuthContext = createContext(null);
 
@@ -60,6 +64,7 @@ export const AuthProvider = ({ children }) => {
 
   // Verify and restore authenticated student on application mount or refresh
   useEffect(() => {
+    purgeStaleGuestStorage();
     const loadCurrentUser = async () => {
       const storedToken = localStorage.getItem('careerx_token');
       if (!storedToken) {
@@ -93,6 +98,7 @@ export const AuthProvider = ({ children }) => {
         password,
       });
       const { access_token, user: userData } = response.data;
+      clearGuestSessionStorage();
       setToken(access_token);
       setUser(userData);
       localStorage.setItem('careerx_token', access_token);
@@ -122,6 +128,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem('careerx_token');
     localStorage.removeItem('careerx_user');
+    clearGuestSessionStorage();
   };
 
   const refreshUser = async () => {
