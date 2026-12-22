@@ -13,11 +13,17 @@ from app.services.resume_parser import resume_parser
 from app.services.ai_service import ai_service
 from app.services.skill_gap_service import skill_gap_service
 from app.services.notification_service import notification_service
+from app.services.pdf_builder import build_ats_resume_pdf
 from app.schemas.resume import (
     ResumeResponse,
     ResumeHistoryItem,
     GuestResumeAnalysisResponse,
     GuestRoleEvaluation,
+)
+from app.schemas.resume_builder import (
+    ResumeBuilderEnhanceRequest,
+    ResumeBuilderEnhanceResponse,
+    ResumeBuilderExportRequest,
 )
 from app.schemas.ai import ResumeAIAnalysisResponse
 
@@ -393,3 +399,46 @@ def get_resume_by_id(
                 db.commit()
                 db.refresh(resume)
     return resume
+
+
+@router.post(
+    "/builder/enhance",
+    response_model=ResumeBuilderEnhanceResponse,
+    summary="Enhance a resume section into ATS-friendly phrasing using Gemini AI"
+)
+def enhance_resume_builder(
+    req: ResumeBuilderEnhanceRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Use Gemini AI to polish summary, project, or experience drafts without inventing fake facts."""
+    result = ai_service.enhance_resume_builder_section(
+        section=req.section,
+        content=req.content,
+        role_target=req.role_target,
+        title_or_context=req.title_or_context,
+    )
+    logger.info(f"Enhanced resume builder '{req.section}' for user {current_user.id}")
+    return ResumeBuilderEnhanceResponse(**result)
+
+
+@router.post(
+    "/builder/export-pdf",
+    summary="Generate and download an ATS-friendly PDF resume"
+)
+def export_resume_builder_pdf(
+    req: ResumeBuilderExportRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Build a clean single-column ATS PDF document from the student's resume builder inputs."""
+    pdf_bytes = build_ats_resume_pdf(req)
+    safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in req.full_name.strip()) or "CareerX_Resume"
+    filename = f"{safe_name}_ATS_Resume.pdf"
+    logger.info(f"Exported ATS PDF ({len(pdf_bytes)} bytes) for user {current_user.id}")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )

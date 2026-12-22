@@ -12,6 +12,10 @@ const routeMetadata = {
     title: 'Resume Analyzer',
     subtitle: 'AI extraction and structured diagnostic evaluation'
   },
+  '/resume-builder': {
+    title: 'ATS Resume Builder',
+    subtitle: 'Live ATS-friendly resume editor, Gemini enhancement & PDF export'
+  },
   '/skill-gaps': {
     title: 'Skill Gap Detection',
     subtitle: 'Benchmark against industry technical requirements'
@@ -27,6 +31,10 @@ const routeMetadata = {
   '/interview-prep': {
     title: 'AI Interview Prep',
     subtitle: 'Tailored technical and behavioral mock interview sessions'
+  },
+  '/assistant': {
+    title: 'AI Career Assistant',
+    subtitle: 'Gemini-powered coding, placement, resume & interview mentoring'
   },
   '/readiness-score': {
     title: 'Job Readiness Score',

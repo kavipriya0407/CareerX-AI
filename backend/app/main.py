@@ -116,6 +116,8 @@ def api_index():
             "/api/auth/me",
             "/api/resume/guest-analyze",
             "/api/resume/upload",
+            "/api/resume/builder/enhance",
+            "/api/resume/builder/export-pdf",
             "/api/resume/analyze",
             "/api/resume/history",
             "/api/skills",

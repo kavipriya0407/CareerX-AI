@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
+from typing import Optional, Annotated
 
 from app.database import get_db
 from app.models.user import User
@@ -58,6 +59,7 @@ def get_career_recommendation_detail(
     summary="Calculate and return database-backed explainable job readiness breakdown",
 )
 def get_readiness_score(
+    target_role: Annotated[Optional[str], Query(description="Optional target role slug or title")] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -65,7 +67,7 @@ def get_readiness_score(
     Calculate and persist the 5-factor weighted job readiness audit from
     student skills, resume projects, education, courses, and interview practice.
     """
-    return readiness_service.calculate_and_persist_readiness(db, current_user)
+    return readiness_service.calculate_and_persist_readiness(db, current_user, target_role=target_role)
 
 
 @router.post(
@@ -74,10 +76,11 @@ def get_readiness_score(
     summary="Force recalculation and snapshot persistence of job readiness score",
 )
 def recalculate_readiness_score(
+    target_role: Annotated[Optional[str], Query(description="Optional target role slug or title")] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Force on-demand readiness score recalculation and record a new snapshot."""
     return readiness_service.calculate_and_persist_readiness(
-        db, current_user, force_snapshot=True
+        db, current_user, force_snapshot=True, target_role=target_role
     )

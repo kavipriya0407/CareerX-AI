@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import Badge from '../components/Badge';
+import CollegeAutocomplete from '../components/CollegeAutocomplete';
 import { notifyNotificationsUpdated } from '../services/api';
 
 const GRADUATION_YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030];
@@ -202,17 +203,12 @@ const ProfilePage = () => {
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                 University / Institute
               </label>
-              <div className="relative">
-                <School className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  name="university"
-                  placeholder="e.g. Anna University"
-                  value={formData.university}
-                  onChange={handleChange}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm"
-                />
-              </div>
+              <CollegeAutocomplete
+                name="university"
+                value={formData.university}
+                onChange={handleChange}
+                placeholder="Search verified college or university"
+              />
             </div>
 
             <div>

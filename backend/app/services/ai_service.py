@@ -671,4 +671,59 @@ Respond with a clear, beginner-friendly answer formatted EXACTLY as this JSON ob
             "ai_powered": True,
         }
 
+    def enhance_resume_builder_section(
+        self,
+        section: str,
+        content: str,
+        role_target: Optional[str] = None,
+        title_or_context: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Use Gemini to polish a student's real resume summary, project description,
+        or experience entry into ATS-friendly language without inventing fake facts.
+        """
+        cleaned = (content or "").strip()
+        if len(cleaned) < 5:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Please enter at least 5 characters before enhancing with AI.",
+            )
+
+        system_instruction = (
+            "You are an ATS Resume Specialist. Rewrite the student's draft into crisp, "
+            "ATS-friendly wording using strong action verbs and clear technical phrasing. "
+            "STRICT RULE: Only refine what the student wrote; never invent fake companies, "
+            "fake metrics, or unmentioned technologies. Return ONLY valid JSON."
+        )
+
+        prompt = f"""
+Section: {section}
+Target Role: {role_target or 'General Software/Tech'}
+Context/Title: {title_or_context or 'N/A'}
+
+Student Draft:
+\"\"\"{cleaned[:2500]}\"\"\"
+
+Return ONLY a JSON object formatted EXACTLY as:
+{{
+  "enhanced_text": "Clean ATS-friendly paragraph or summary based strictly on the student's draft",
+  "bullet_points": ["Action-verb bullet 1", "Action-verb bullet 2"],
+  "ats_keywords": ["Keyword 1", "Keyword 2"]
+}}
+"""
+        raw_json = self.generate_json_completion(prompt, system_instruction=system_instruction)
+        enhanced = str(raw_json.get("enhanced_text") or "").strip()
+        if not enhanced:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="AI enhancer returned an empty response. Please try again.",
+            )
+        bullets = [str(b).strip() for b in (raw_json.get("bullet_points") or []) if str(b).strip()][:5]
+        keywords = [str(k).strip() for k in (raw_json.get("ats_keywords") or []) if str(k).strip()][:8]
+        return {
+            "enhanced_text": enhanced,
+            "bullet_points": bullets,
+            "ats_keywords": keywords,
+        }
+
 ai_service = AIService()

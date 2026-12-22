@@ -275,6 +275,28 @@ def test_registration_normalization_and_cors():
     print("PASS: test_registration_normalization_and_cors")
 
 
+def test_college_autocomplete_and_validation():
+    from app.routes.auth import get_verified_colleges
+    from app.services.college_service import validate_college_name
+
+    res = get_verified_colleges(q="IIT Madras", limit=5)
+    assert len(res["colleges"]) >= 1
+    assert any("Indian Institute of Technology Madras" in c["name"] for c in res["colleges"])
+
+    norm, err = validate_college_name("IIT Madras")
+    assert err is None and norm == "IIT Madras"
+
+    _, err_spam = validate_college_name("aaaaaa")
+    assert err_spam is not None
+
+    _, err_short = validate_college_name("xy")
+    assert err_short is not None
+
+    norm_ok, err_ok = validate_college_name("VSB Engineering College")
+    assert err_ok is None and norm_ok == "VSB Engineering College"
+    print("PASS: test_college_autocomplete_and_validation")
+
+
 def run_all_tests():
     print("====================================================")
     print("Starting Automated Phase 2 Backend Test Suite")
@@ -295,8 +317,9 @@ def run_all_tests():
         test_profile_update()
         test_database_persistence_and_argon2()
         test_registration_normalization_and_cors()
+        test_college_autocomplete_and_validation()
         print("====================================================")
-        print(">>> ALL 14 AUTHENTICATION TESTS PASSED WITH 100% SUCCESS <<<")
+        print(">>> ALL 15 AUTHENTICATION TESTS PASSED WITH 100% SUCCESS <<<")
         print("====================================================")
     finally:
         teardown_test_db()

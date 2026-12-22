@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Info,
   RefreshCw,
@@ -6,6 +7,7 @@ import {
   AlertCircle,
   Sparkles,
   TrendingUp,
+  ArrowRight,
 } from 'lucide-react';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
@@ -13,21 +15,42 @@ import Button from '../components/Button';
 import api from '../services/api';
 import { formatDateIST, formatDateTimeIST } from '../utils/dateTime';
 
+const TARGET_ROLE_OPTIONS = [
+  { slug: '', label: 'Auto (Best Resume Match)' },
+  { slug: 'python-developer', label: 'Python Developer' },
+  { slug: 'java-developer', label: 'Java Developer' },
+  { slug: 'data-analyst', label: 'Data Analyst' },
+  { slug: 'data-scientist', label: 'Data Scientist' },
+  { slug: 'machine-learning-engineer', label: 'Machine Learning Engineer' },
+  { slug: 'full-stack-developer', label: 'Full Stack Developer' },
+  { slug: 'ai-engineer', label: 'AI Engineer' },
+];
+
+const CRITERION_LINKS = {
+  'Technical Skills Alignment': { to: '/skill-gaps', label: 'Manage Skills' },
+  'Project Experience & Scope': { to: '/resume-analyzer', label: 'Upload Resume' },
+  'Education & Coursework': { to: '/profile', label: 'Update Profile' },
+  'Verified Certifications & Proof': { to: '/course-recommendations', label: 'Learning Roadmap' },
+  'Interview Readiness & Practice': { to: '/interview-prep', label: 'Practice Interview' },
+};
+
 const ReadinessScorePage = () => {
   const [data, setData] = useState(null);
+  const [targetRole, setTargetRole] = useState('');
   const [loading, setLoading] = useState(true);
   const [recalculating, setRecalculating] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchReadiness();
-  }, []);
+    fetchReadiness(targetRole);
+  }, [targetRole]);
 
-  const fetchReadiness = async () => {
+  const fetchReadiness = async (roleOverride = targetRole) => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get('/career/readiness');
+      const params = roleOverride ? { target_role: roleOverride } : {};
+      const res = await api.get('/career/readiness', { params });
       setData(res.data);
     } catch (err) {
       console.error('Failed to load readiness audit:', err);
@@ -44,7 +67,8 @@ const ReadinessScorePage = () => {
     setRecalculating(true);
     setError('');
     try {
-      const res = await api.post('/career/readiness/recalculate');
+      const params = targetRole ? { target_role: targetRole } : {};
+      const res = await api.post('/career/readiness/recalculate', null, { params });
       setData(res.data);
     } catch (err) {
       console.error('Failed to recalculate readiness score:', err);
@@ -102,15 +126,29 @@ const ReadinessScorePage = () => {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleRecalculate}
-          loading={recalculating}
-          icon={RefreshCw}
-        >
-          Recalculate Audit
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            aria-label="Select target role for readiness"
+            value={targetRole}
+            onChange={(e) => setTargetRole(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500"
+          >
+            {TARGET_ROLE_OPTIONS.map((opt) => (
+              <option key={opt.slug || 'auto'} value={opt.slug}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRecalculate}
+            loading={recalculating}
+            icon={RefreshCw}
+          >
+            Recalculate Audit
+          </Button>
+        </div>
       </div>
 
       {/* Main Score Hero */}
@@ -222,7 +260,17 @@ const ReadinessScorePage = () => {
                   />
                 </div>
 
-                <p className="text-xs text-slate-500">{crit.details}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">{crit.details}</p>
+                  {!hasCritData && CRITERION_LINKS[crit.category] && (
+                    <Link
+                      to={CRITERION_LINKS[crit.category].to}
+                      className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-700"
+                    >
+                      {CRITERION_LINKS[crit.category].label} <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
               </div>
             );
           })}

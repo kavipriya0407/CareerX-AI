@@ -322,6 +322,83 @@ def test_guest_resume_analysis_without_auth():
     print("PASS: test_guest_resume_analysis_without_auth")
 
 
+def test_resume_builder_enhance_and_pdf_export():
+    """Verify ATS Resume Builder AI enhancement and pure-Python ATS PDF download."""
+    from unittest.mock import patch
+    from app.routes.resume import enhance_resume_builder, export_resume_builder_pdf
+    from app.schemas.resume_builder import (
+        ResumeBuilderEnhanceRequest,
+        ResumeBuilderExportRequest,
+        BuilderEducationItem,
+        BuilderProjectItem,
+        BuilderExperienceItem,
+    )
+
+    db = TestingSessionLocal()
+    try:
+        user = db.query(User).first()
+        mock_enhanced = {
+            "enhanced_text": "Engineered a scalable FastAPI and React career analytics platform with PostgreSQL persistence.",
+            "bullet_points": ["Built REST APIs with FastAPI and PostgreSQL"],
+            "ats_keywords": ["FastAPI", "React", "PostgreSQL"],
+        }
+        with patch("app.routes.resume.ai_service.generate_json_completion", return_value=mock_enhanced):
+            enh = enhance_resume_builder(
+                req=ResumeBuilderEnhanceRequest(
+                    section="project",
+                    content="Built a career app with FastAPI and React.",
+                    role_target="Full Stack Developer",
+                    title_or_context="CareerX AI",
+                ),
+                current_user=user,
+            )
+            assert "FastAPI" in enh.enhanced_text
+            assert len(enh.ats_keywords) >= 2
+
+        export_req = ResumeBuilderExportRequest(
+            full_name="Alex Morgan",
+            email="alex.morgan@university.edu",
+            target_role="Full Stack Developer",
+            summary="Computer Science student building reliable web applications.",
+            technical_skills=["Python", "FastAPI", "React", "PostgreSQL", "Docker"],
+            soft_skills=["Problem Solving", "Teamwork"],
+            education=[
+                BuilderEducationItem(
+                    degree="B.Tech Computer Science",
+                    institution="Anna University",
+                    graduation_year="2026",
+                    gpa="8.8/10",
+                )
+            ],
+            projects=[
+                BuilderProjectItem(
+                    title="CareerX Platform",
+                    technologies="Python, FastAPI, React",
+                    description="Built ATS resume analyzer and job readiness dashboard.",
+                )
+            ],
+            experience=[
+                BuilderExperienceItem(
+                    role="Backend Intern",
+                    company="Tech Labs",
+                    duration="May 2025 - Jul 2025",
+                    summary="Implemented REST APIs and automated integration tests.",
+                )
+            ],
+            certifications=["AWS Cloud Practitioner"],
+        )
+        pdf_resp = export_resume_builder_pdf(req=export_req, current_user=user)
+        assert pdf_resp.media_type == "application/pdf"
+        assert pdf_resp.body.startswith(b"%PDF-1.4")
+        extracted = resume_parser.extract_text_from_pdf_bytes(pdf_resp.body, filename="Alex_Morgan_ATS_Resume.pdf")
+        assert "Alex Morgan" in extracted
+        assert "FastAPI" in extracted
+        assert "Anna University" in extracted
+        print("PASS: test_resume_builder_enhance_and_pdf_export")
+    finally:
+        db.close()
+
+
 def run_all():
     print("====================================================")
     print("Starting Automated Task 2 (Resume Analyzer) Test Suite")
@@ -334,6 +411,7 @@ def run_all():
         test_upload_resume_and_database_persistence()
         test_duplicate_education_removal()
         test_guest_resume_analysis_without_auth()
+        test_resume_builder_enhance_and_pdf_export()
         print("====================================================")
         print(">>> ALL RESUME ANALYZER TESTS PASSED WITH 100% SUCCESS <<<")
         print("====================================================")

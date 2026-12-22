@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError, OperationalError
+from typing import Optional, Annotated
 import logging
 
 from app.database import get_db
@@ -23,9 +24,22 @@ from app.utils.security import (
 from app.utils.dependencies import get_current_user
 from app.utils.datetime_utils import now_ist
 from app.services.notification_service import notification_service
+from app.services.college_service import search_colleges, validate_college_name
 
 logger = logging.getLogger("careerx.auth")
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+@router.get(
+    "/colleges",
+    summary="Search verified colleges and universities for autocomplete"
+)
+def get_verified_colleges(
+    q: Annotated[Optional[str], Query(description="Search query for college or city")] = "",
+    limit: Annotated[int, Query(ge=1, le=25)] = 12,
+):
+    """Return verified college/university suggestions matching the query."""
+    return {"colleges": search_colleges(q or "", limit=limit)}
 
 @router.post(
     "/register",
@@ -58,6 +72,14 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
             detail=password_error
         )
 
+    # Validate college/university name if provided
+    normalized_university, uni_error = validate_college_name(req.university)
+    if uni_error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=uni_error,
+        )
+
     # Check for duplicate email case-insensitively
     try:
         existing_user = db.query(User).filter(func.lower(User.email) == email).first()
@@ -81,7 +103,7 @@ def register(req: UserRegisterRequest, db: Session = Depends(get_db)):
         full_name=cleaned_name,
         email=email,
         hashed_password=hashed_pwd,
-        university=req.university.strip() if req.university else None,
+        university=normalized_university,
         major=req.major.strip() if req.major else None,
         graduation_year=req.graduation_year,
         github_url=req.github_url.strip() if req.github_url else None,
@@ -216,7 +238,13 @@ def update_profile(
             )
         current_user.full_name = cleaned_name
     if req.university is not None:
-        current_user.university = req.university.strip() or None
+        normalized_university, uni_error = validate_college_name(req.university)
+        if uni_error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=uni_error,
+            )
+        current_user.university = normalized_university
     if req.major is not None:
         current_user.major = req.major.strip() or None
     if "graduation_year" in req.model_fields_set:

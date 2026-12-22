@@ -59,9 +59,10 @@ class ReadinessService:
         db: Session,
         user: User,
         force_snapshot: bool = False,
+        target_role: Optional[str] = None,
     ) -> ReadinessScoreResponse:
         """Compute transparent weighted readiness criteria from actual DB records and persist snapshot."""
-        overview = skill_gap_service.analyze_and_persist_all_gaps(db, user.id)
+        overview = skill_gap_service.analyze_and_persist_all_gaps(db, user.id, target_role=target_role)
         top_career = (
             next((c for c in overview.ranked_careers if c.role_title == overview.top_career_match), None)
             if overview.top_career_match

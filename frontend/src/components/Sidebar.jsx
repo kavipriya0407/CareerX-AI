@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 const navigationItems = [
   { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { name: 'Resume Analyzer', path: '/resume-analyzer', icon: FileText, badge: 'AI' },
+  { name: 'Resume Builder', path: '/resume-builder', icon: FileText, badge: 'ATS' },
   { name: 'Skill Gap Analysis', path: '/skill-gaps', icon: Target },
   { name: 'Career Explorer', path: '/career-recommendations', icon: Compass },
   { name: 'Learning Roadmap', path: '/course-recommendations', icon: GraduationCap },

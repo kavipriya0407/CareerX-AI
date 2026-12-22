@@ -10,6 +10,7 @@ import RegisterPage from './pages/RegisterPage';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ResumeAnalyzerPage from './pages/ResumeAnalyzerPage';
+import ResumeBuilderPage from './pages/ResumeBuilderPage';
 import SkillGapPage from './pages/SkillGapPage';
 import CareerRecommendationsPage from './pages/CareerRecommendationsPage';
 import CourseRecommendationsPage from './pages/CourseRecommendationsPage';
@@ -35,6 +36,7 @@ function App() {
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/resume-analyzer" element={<ResumeAnalyzerPage />} />
+              <Route path="/resume-builder" element={<ResumeBuilderPage />} />
               <Route path="/skill-gaps" element={<SkillGapPage />} />
               <Route path="/career-recommendations" element={<CareerRecommendationsPage />} />
               <Route path="/course-recommendations" element={<CourseRecommendationsPage />} />
