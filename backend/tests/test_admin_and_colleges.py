@@ -146,6 +146,10 @@ def test_rbac_admin_dashboard_and_college_directory():
         assert ov.status_code == 200
         assert ov.json()["total_users"] == 2
         assert ov.json()["open_feedback"] == 1
+        assert any(
+            log["action"] == "USER_REGISTERED" and log["actor_email"] == "priya@student.edu"
+            for log in ov.json()["recent_logs"]
+        )
 
         # Verify custom college as Admin
         ver = client.patch(f"/api/admin/colleges/{custom_id}", headers=adm_headers, json={"is_verified": True})

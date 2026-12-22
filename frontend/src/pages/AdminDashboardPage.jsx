@@ -187,9 +187,9 @@ const AdminDashboardPage = () => {
 
   return (
     <div className="min-h-screen bg-[#F7F4FF] flex flex-col lg:flex-row">
-      {/* Dark Navy Admin Sidebar */}
-      <aside className="w-full lg:w-72 bg-gradient-to-b from-[#14133B] via-[#111033] to-[#0B0A24] text-white flex flex-col shrink-0 border-r border-white/10">
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
+      {/* Dark Navy Admin Sidebar — Permanently Sticky with Fixed Bottom Controls */}
+      <aside className="w-full lg:w-72 lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden bg-gradient-to-b from-[#14133B] via-[#111033] to-[#0B0A24] text-white flex flex-col shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 z-30">
+        <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#792EFF] to-[#4361EE] flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" />
@@ -201,7 +201,7 @@ const AdminDashboardPage = () => {
           </div>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-x-auto lg:overflow-visible flex lg:flex-col gap-1.5 lg:gap-1">
+        <nav className="flex-1 p-4 space-y-1 overflow-x-auto lg:overflow-y-auto flex lg:flex-col gap-1.5 lg:gap-1">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -210,10 +210,10 @@ const AdminDashboardPage = () => {
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all ${
+                className={`cursor-pointer flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-all duration-150 shrink-0 ${
                   active
                     ? 'bg-gradient-to-r from-[#5420D6] to-[#792EFF] text-white shadow-md'
-                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    : 'text-slate-300 hover:bg-[#792EFF]/20 hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -223,11 +223,11 @@ const AdminDashboardPage = () => {
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 space-y-2">
+        <div className="p-4 border-t border-white/10 bg-[#0B0A24]/95 space-y-2 shrink-0">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-violet-100"
+            className="cursor-pointer w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-violet-100 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Student View
           </button>
@@ -237,7 +237,7 @@ const AdminDashboardPage = () => {
               logout();
               navigate('/admin/login');
             }}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-rose-200"
+            className="cursor-pointer w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-rose-200 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" /> Sign Out
           </button>
@@ -287,34 +287,63 @@ const AdminDashboardPage = () => {
           <>
             {activeTab === 'overview' && overview && (
               <div className="space-y-6">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
-                    { label: 'Total Users', val: overview.total_users, sub: `${overview.active_students} active students` },
-                    { label: 'Resumes Analyzed', val: overview.total_resumes, sub: `Avg Score: ${overview.avg_resume_score}%` },
-                    { label: 'Avg Readiness', val: `${overview.avg_readiness_score}/100`, sub: `${overview.total_interviews} mock interviews` },
-                    { label: 'Directory & Feedback', val: `${overview.total_colleges} Colleges`, sub: `${overview.open_feedback} open feedback` },
+                    { label: 'Total Users', val: overview.total_users, sub: `${overview.active_students} active students`, tab: 'users', hint: 'Manage Users' },
+                    { label: 'Resumes Analyzed', val: overview.total_resumes, sub: `Avg Score: ${overview.avg_resume_score}%`, tab: 'resumes', hint: 'View Resumes' },
+                    { label: 'Avg Readiness', val: `${overview.avg_readiness_score}/100`, sub: `${overview.total_interviews} mock interviews`, tab: 'careers', hint: 'Career Analytics' },
+                    { label: 'Directory & Feedback', val: `${overview.total_colleges} Colleges`, sub: `${overview.open_feedback} open feedback`, tab: overview.open_feedback > 0 ? 'feedback' : 'colleges', hint: 'Open Directory' },
                   ].map((k) => (
-                    <Card key={k.label} className="p-5">
+                    <Card
+                      key={k.label}
+                      hover
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActiveTab(k.tab)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActiveTab(k.tab);
+                        }
+                      }}
+                      className="p-5 cursor-pointer hover:ring-2 hover:ring-[#792EFF]/35 transition-all"
+                    >
                       <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{k.label}</p>
                       <p className="text-2xl font-black text-[#14133B] mt-2">{k.val}</p>
                       <p className="text-xs text-slate-500 mt-1">{k.sub}</p>
+                      <p className="text-[11px] font-semibold text-[#5420D6] mt-2.5">{k.hint} &rarr;</p>
                     </Card>
                   ))}
                 </div>
 
                 <Card className="p-6">
-                  <h3 className="text-base font-bold text-slate-900 mb-4">Recent Administrative Audit Logs</h3>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-base font-bold text-slate-900">Recent Administrative &amp; Platform Audit Logs</h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('logs')}
+                      className="text-xs font-semibold text-[#5420D6] hover:underline"
+                    >
+                      View All Logs &rarr;
+                    </button>
+                  </div>
                   {overview.recent_logs?.length === 0 ? (
-                    <p className="text-xs text-slate-400">No admin activity logged yet.</p>
+                    <p className="text-xs text-slate-400">No platform activity logged yet.</p>
                   ) : (
-                    <div className="space-y-2.5">
+                    <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
                       {overview.recent_logs.map((log) => (
                         <div key={log.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                          <div>
-                            <Badge variant="violet" size="sm">{log.action}</Badge>
-                            <span className="ml-2 font-semibold text-slate-800">{log.details}</span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Badge variant="violet" size="sm">{log.action}</Badge>
+                              <span className="font-bold text-slate-900">{log.actor_name || 'User'}</span>
+                              {log.actor_email && (
+                                <span className="text-slate-500">({log.actor_email})</span>
+                              )}
+                            </div>
+                            <p className="text-slate-700 mt-1">{log.details}</p>
                           </div>
-                          <span className="text-slate-400">{formatDateTimeIST(log.created_at)}</span>
+                          <span className="text-slate-400 shrink-0">{formatDateTimeIST(log.created_at)}</span>
                         </div>
                       ))}
                     </div>

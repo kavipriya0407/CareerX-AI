@@ -76,6 +76,92 @@ def _log_admin_action(
     ))
 
 
+def _normalize_dt_sort_key(dt):
+    if dt is None:
+        return 0.0
+    try:
+        return dt.timestamp()
+    except Exception:
+        return 0.0
+
+
+def _collect_platform_audit_logs(db: Session, limit: int = 50):
+    """Aggregate real chronological audit events across ALL users (registrations, profile updates, resumes, admin actions)."""
+    users_list = db.query(User).all()
+    name_by_email = {u.email.lower(): u.full_name for u in users_list if u.email}
+
+    events = []
+
+    # 1. Explicit administrative audit records
+    for log in (
+        db.query(AdminActivityLog)
+        .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
+        .limit(limit)
+        .all()
+    ):
+        email_low = (log.actor_email or "").lower()
+        events.append({
+            "id": f"admin-{log.id}",
+            "actor_name": name_by_email.get(email_low) or "Administrator",
+            "actor_email": log.actor_email or "admin@careerx.ai",
+            "action": log.action,
+            "target_type": log.target_type,
+            "target_id": log.target_id,
+            "details": log.details,
+            "created_at": log.created_at,
+        })
+
+    # 2. All user registrations & profile updates
+    for u in users_list:
+        events.append({
+            "id": f"reg-{u.id}",
+            "actor_name": u.full_name,
+            "actor_email": u.email,
+            "action": "USER_REGISTERED",
+            "target_type": "User",
+            "target_id": str(u.id),
+            "details": f"{u.full_name} ({u.email}) registered as {u.role}",
+            "created_at": u.created_at,
+        })
+        if u.updated_at and u.created_at:
+            diff_sec = abs(_normalize_dt_sort_key(u.updated_at) - _normalize_dt_sort_key(u.created_at))
+            if diff_sec > 5:
+                events.append({
+                    "id": f"prof-{u.id}",
+                    "actor_name": u.full_name,
+                    "actor_email": u.email,
+                    "action": "PROFILE_UPDATED",
+                    "target_type": "User",
+                    "target_id": str(u.id),
+                    "details": f"{u.full_name} updated profile details",
+                    "created_at": u.updated_at,
+                })
+
+    # 3. Resume uploads across all students
+    resume_rows = (
+        db.query(Resume, User)
+        .join(User, Resume.user_id == User.id)
+        .order_by(Resume.created_at.desc(), Resume.id.desc())
+        .limit(limit)
+        .all()
+    )
+    for r, u in resume_rows:
+        score_str = f" (Score: {round(r.readiness_score)}%)" if r.readiness_score is not None else ""
+        events.append({
+            "id": f"resume-{r.id}",
+            "actor_name": u.full_name,
+            "actor_email": u.email,
+            "action": "RESUME_UPLOADED",
+            "target_type": "Resume",
+            "target_id": str(r.id),
+            "details": f"{u.full_name} uploaded '{r.filename}'{score_str}",
+            "created_at": r.created_at,
+        })
+
+    events.sort(key=lambda item: _normalize_dt_sort_key(item.get("created_at")), reverse=True)
+    return events[:limit]
+
+
 @router.get("/overview", summary="Admin platform overview metrics")
 def get_admin_overview(
     admin: User = Depends(get_current_admin),
@@ -94,12 +180,7 @@ def get_admin_overview(
     avg_resume_score = db.query(func.avg(Resume.readiness_score)).scalar()
     latest_scores = db.query(func.avg(CareerScore.overall_score)).scalar()
 
-    recent_logs = (
-        db.query(AdminActivityLog)
-        .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
-        .limit(8)
-        .all()
-    )
+    recent_logs = _collect_platform_audit_logs(db, limit=25)
 
     return {
         "total_users": total_users,
@@ -118,18 +199,7 @@ def get_admin_overview(
             "model": settings.AI_MODEL_NAME,
             "configured": ai_service.is_configured(),
         },
-        "recent_logs": [
-            {
-                "id": log.id,
-                "actor_email": log.actor_email,
-                "action": log.action,
-                "target_type": log.target_type,
-                "target_id": log.target_id,
-                "details": log.details,
-                "created_at": log.created_at,
-            }
-            for log in recent_logs
-        ],
+        "recent_logs": recent_logs,
     }
 
 
@@ -330,32 +400,13 @@ def get_gemini_monitor(
     }
 
 
-@router.get("/activity-logs", summary="Chronological administrative audit logs")
+@router.get("/activity-logs", summary="Chronological administrative and platform audit logs")
 def get_admin_activity_logs(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    logs = (
-        db.query(AdminActivityLog)
-        .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
-        .limit(limit)
-        .all()
-    )
-    return {
-        "logs": [
-            {
-                "id": l.id,
-                "actor_email": l.actor_email,
-                "action": l.action,
-                "target_type": l.target_type,
-                "target_id": l.target_id,
-                "details": l.details,
-                "created_at": l.created_at,
-            }
-            for l in logs
-        ]
-    }
+    return {"logs": _collect_platform_audit_logs(db, limit=limit)}
 
 
 @router.get("/colleges", summary="Admin view of full college directory")
